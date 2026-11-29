@@ -607,6 +607,7 @@ html:not(.mobile-studio)[data-ui-theme] .horizontal-scroll-rail{
 html.mobile-studio body,html.mobile-studio body *{font-weight:700!important}
 </style>
 </head>
+<script>(()=>{const r=document.documentElement;if(!r.classList.contains('mobile-studio'))return;let restore=false;document.addEventListener('fullscreenchange',()=>{restore=!document.fullscreenElement});document.addEventListener('pointerup',()=>{if(restore&&!document.fullscreenElement&&r.requestFullscreen){r.requestFullscreen().then(()=>{restore=false;screen.orientation?.lock?.('landscape').catch(()=>{})}).catch(()=>{})}},true)})();</script>
 <body>
 
 

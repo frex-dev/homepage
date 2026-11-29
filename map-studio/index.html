@@ -382,6 +382,124 @@ html.mobile-studio .modal{max-height:calc(100dvh - 20px);padding:12px}html.mobil
 #mobileUI #objectTools button{min-height:36px;padding:4px 2px;font-size:10px}
 #mobileUI #objectTools button:disabled{opacity:.35}
 #mobileUI .m-atlas-back{position:fixed;left:var(--left);bottom:var(--bottom);width:var(--tool);height:56px;flex-direction:column;font-size:10px;z-index:5}
+
+/* Mobile UI theme engine */
+html.mobile-studio[data-ui-theme] #mobileUI button:not(.donate-btn):not(.recent-tile),
+html.mobile-studio[data-ui-theme] .modal button,
+#mobileUI .m-theme-preview{
+  background:var(--mt-bg)!important;
+  color:var(--mt-fg)!important;
+  border:1px solid var(--mt-border)!important;
+  border-radius:var(--mt-radius)!important;
+  box-shadow:var(--mt-shadow)!important;
+  text-shadow:var(--mt-text-shadow,none);
+  transition:none!important;
+}
+
+html.mobile-studio[data-ui-theme] #mobileUI button.active{
+  outline:2px solid var(--mt-accent);
+  outline-offset:-3px;
+}
+
+html.mobile-studio[data-ui-theme] #mobileUI button:active:not(:disabled){
+  filter:brightness(.85);
+}
+
+html.mobile-studio[data-ui-theme] #mobileUI button:disabled{
+  opacity:.35;
+}
+
+html.mobile-studio[data-ui-theme] #mobileUI button:not(.donate-btn) svg{
+  stroke:currentColor!important;
+}
+
+html.mobile-studio[data-ui-theme] #mobileUI button img.ui-icon{
+  filter:var(--mt-filter);
+}
+
+html.mobile-studio[data-ui-theme] #mobileUI .m-panel,
+html.mobile-studio[data-ui-theme] .modal,
+html.mobile-studio[data-ui-theme] #mobileUI .m-picked,
+html.mobile-studio[data-ui-theme] #mobileUI .saved-menu{
+  background:var(--mt-panel);
+  color:var(--mt-fg);
+  border-color:var(--mt-border);
+  border-radius:var(--mt-radius);
+}
+
+html.mobile-studio[data-ui-theme] .modal input,
+html.mobile-studio[data-ui-theme] .modal select,
+html.mobile-studio[data-ui-theme] #mobileUI input,
+html.mobile-studio[data-ui-theme] #mobileUI select{
+  background:var(--mt-panel);
+  color:var(--mt-fg);
+  border-color:var(--mt-border);
+  accent-color:var(--mt-accent);
+}
+
+html.mobile-studio[data-ui-theme] #mobileUI label,
+html.mobile-studio[data-ui-theme] #mobileUI .small,
+html.mobile-studio[data-ui-theme] #mobileUI small,
+html.mobile-studio[data-ui-theme] .modal label{
+  color:var(--mt-fg);
+}
+
+html.mobile-studio[data-ui-theme] #mobileUI .m-list>a{
+  background:var(--mt-bg);
+  border-color:var(--mt-border);
+  color:var(--mt-fg);
+}
+
+html.mobile-studio[data-ui-theme] #mobileUI #mSupport button{
+  background:#ffc0c5!important;
+  color:#59232a!important;
+  border-color:#ff929d!important;
+  box-shadow:none!important;
+}
+
+html.mobile-studio[data-ui-theme] #mobileUI .m-atlas-scroll .atlas-frame{
+  background:#d5dbe2;
+}
+
+#mobileUI .m-theme-category,
+#mobileUI .m-theme-option{
+  display:flex!important;
+  justify-content:space-between!important;
+  min-height:48px;
+  padding:8px 10px!important;
+  text-align:left;
+}
+
+#mobileUI .m-theme-preview{
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  width:42px;
+  height:36px;
+  flex:0 0 42px;
+  font-size:20px;
+}
+
+#mobileUI .m-theme-label{
+  display:flex;
+  flex-direction:column;
+  gap:3px;
+  flex:1;
+}
+
+#mobileUI .m-theme-label small{
+  font-size:10px;
+  opacity:.75;
+}
+
+#mobileUI .m-theme-option.selected{
+  outline:2px solid var(--green);
+  outline-offset:-2px;
+}
+
+#mobileUI .m-theme-back{
+  margin-bottom:5px;
+}
 </style>
 </head>
 <body>
@@ -778,9 +896,10 @@ function initMobileStudio(){
  function showSize(){const c=open('Map size','size');const dims=document.createElement('div');dims.className='grid2';dims.innerHTML=`<label>Width (tiles)<input id="mWidth" type="number" min="1" max="200" value="${state.w}"></label><label>Height (tiles)<input id="mHeight" type="number" min="1" max="200" value="${state.h}"></label>`;c.append(dims,btn('Apply dimensions',()=>{const w=+el('mWidth').value,h=+el('mHeight').value;if(!Number.isInteger(w)||!Number.isInteger(h)||w<1||h<1||w>200||h>200){toast('Enter dimensions from 1 to 200');return}$('mapW').value=w;$('mapH').value=h;close();$('resizeBtn').click()}))}
  function showSupport(){const c=open('Support','support');for(const [selector,label] of [['.header-socials .discord-link','Discord server'],['.header-socials .dm-link','Discord support'],['.header-socials .youtube-link','YouTube tutorial']]){const old=document.querySelector(selector),a=document.createElement('a');a.href=old.href;a.target='_blank';a.rel='noopener noreferrer';const icon=old.querySelector('svg,img')?.cloneNode(true);if(icon){const badge=document.createElement('span');badge.className='m-social-icon '+(selector.includes('youtube')?'youtube-link':selector.includes('dm-link')?'dm-link':'discord-link');icon.style.cssText='width:21px;height:21px;object-fit:contain;fill:#fff';badge.append(icon);a.append(badge)}a.append(document.createTextNode(label));c.append(a)}}
  const defaults={sensitivity:1,coordinates:false,fps:false,grid:true,visuals:false};let prefs={...defaults};try{prefs={...prefs,...JSON.parse(localStorage.getItem('mmcMobilePrefs')||'{}')}}catch{}
- function persist(){prefs.grid=state.showGrid;prefs.visuals=state.showVisuals;try{localStorage.setItem('mmcMobilePrefs',JSON.stringify(prefs))}catch{}}
+ function persist(){prefs.grid=state.showGrid;prefs.visuals=state.showVisuals;try{localStorage.setItem('mmcMobilePrefs',JSON.stringify(prefs))}catch{}}const themeCollections={'Original':[['Original','#34435a','#202b3c','#202b3c','#e8eef8',7,'original']],'Kawaii':[['Sakura','#ffc4dd','#e8b5ef','#fce2ed','#985477',13,'cute'],['Strawberry Milk','#ffadc0','#fff0e8','#ffdde3','#a34e64',15,'cute'],['Matcha','#b4cc91','#e9edc9','#dce8cb','#506a3e',12,'cute'],['Blueberry','#b5b9ff','#dcd4ff','#cdd0fa','#575696',13,'cute']],'Neon':[['Neon Prism','#00eaff','#a855ff','#111329','#d9caff',9,'neon'],['Neon Glow','#42e8c7','#8364ff','#0c0d19','#c9fff1',9,'neon'],['Toxic Neon','#aaff00','#39ff14','#101a09','#c9ff8c',5,'neon'],['Synthwave','#ff2da6','#00d9ff','#24132f','#ffc5ed',8,'neon'],['Cyberpunk','#fcee09','#00e5ff','#161a20','#fcee09',2,'cyber']],'Luxury':[['Royal Obsidian','#f5d38b','#8d672c','#181511','#f5d38b',7,'metal'],['Platinum','#e7edf5','#727e90','#343d49','#ffffff',7,'metal'],['Rose Gold','#f2bcac','#96645d','#503633','#ffdbcf',9,'metal'],['Emerald','#b9e3c6','#296e52','#102c24','#9ce5bc',7,'metal']],'Glass':[['Holographic','#a5f3fc','#f0abfc','#34374e','#e5d6ff',12,'glass'],['Arctic Frost','#d7f7ff','#699bc9','#244254','#e2f8ff',11,'glass'],['Amethyst','#dab6ff','#7750b5','#392750','#eedaff',10,'glass'],['Smoky Glass','#a8b1c1','#626c80','#222731','#e1e5ed',12,'glass']],'Gaming':[['Military','#9ba875','#505a3b','#30392b','#d6dfbc',3,'tactical'],['Crimson Protocol','#ff5a60','#843139','#24151b','#ff969b',3,'tactical'],['Titanium','#9da8b9','#485769','#202a35','#e4e9f0',4,'tactical'],['Hazard','#f6c445','#766025','#24231c','#ffdc71',2,'tactical']],'Retro':[['Retro Console','#d2c7b6','#9d9185','#dcd6cd','#514b5b',5,'retro'],['Pixel Arcade','#f8ba45','#aa527d','#38223e','#ffe1a3',1,'retro'],['Game Boy','#a8b47c','#63734b','#849363','#283a24',4,'retro'],['Vintage Terminal','#79b685','#365e43','#15271c','#b0e4a7',1,'tactical']],'Minimal':[['AMOLED','#343434','#222222','#080808','#eeeeee',8,'flat'],['Porcelain','#ffffff','#cdd4dc','#edf0f4','#414b59',10,'flat'],['Graphite','#52565e','#343941','#292d34','#e2e5e9',6,'flat'],['Sandstone','#d9cbb6','#9d8b72','#c7baa5','#51473b',8,'flat']]};const themeDescriptions={Original:'Default Map Studio design',Kawaii:'Cute, soft and playful',Neon:'Illuminated futuristic controls',Luxury:'Premium metallic finishes',Glass:'Frosted and iridescent surfaces',Gaming:'Tactical and mechanical controls',Retro:'Classic physical button styles',Minimal:'Clean and distraction-free'};const allUIThemes=Object.values(themeCollections).flat();function setThemeVariables(target,t){const [name,a,b,s,f,r,type]=t;let bg=s,shadow='none',panelBg=s,textShadow='none';switch(type){case'cute':bg=`linear-gradient(155deg,${s} 0%,${a} 55%,${b} 100%)`;shadow=`inset 0 2px 1px #ffffffaa,0 3px 0 ${b}`;break;case'neon':bg=`linear-gradient(145deg,${a}30,${s} 45%,${b}25)`;shadow=`0 0 8px ${a}55,inset 0 0 9px ${b}35,inset 0 -2px 0 ${b}`;textShadow=`0 0 5px ${a}55`;break;case'cyber':bg=`linear-gradient(135deg,${a}30,${s} 35%,${s} 75%,${b}30)`;shadow=`inset 3px 0 0 ${a},inset -3px 0 0 ${b},0 0 6px ${a}30`;break;case'metal':bg=`linear-gradient(160deg,${a}55 0%,${s} 25%,${s} 65%,${b}60 90%,${a}35)`;shadow=`inset 0 1px 0 ${a},inset 0 -2px 0 ${b},0 3px 6px #0006`;break;case'glass':bg=`linear-gradient(145deg,${a}55,${s} 45%,${b}65)`;panelBg=`linear-gradient(145deg,${s},${b}bb)`;shadow=`inset 0 1px 1px #ffffff88,inset 0 -1px 1px ${a}55,0 3px 8px #0004`;break;case'tactical':bg=`linear-gradient(135deg,${a}25,${s} 30%,${s} 80%,${b})`;shadow=`inset 2px 2px 0 ${a}44,inset -2px -2px 0 #0006`;break;case'retro':bg=`linear-gradient(180deg,${a},${s})`;shadow=`inset 2px 2px 0 #ffffff55,inset -2px -2px 0 ${b},0 3px 0 ${b}`;break}const brightness=parseInt(f.slice(1,3),16)*.299+parseInt(f.slice(3,5),16)*.587+parseInt(f.slice(5,7),16)*.114;const vars={'--mt-bg':bg,'--mt-panel':panelBg,'--mt-fg':f,'--mt-border':a,'--mt-accent':b,'--mt-radius':r+'px','--mt-shadow':shadow,'--mt-text-shadow':textShadow,'--mt-filter':brightness>150?'brightness(0) invert(1)':'brightness(0) opacity(.75)'};Object.entries(vars).forEach(([k,v])=>target.style.setProperty(k,v))}function applyUITheme(name,save=true){const t=allUIThemes.find(x=>x[0]===name)||allUIThemes[0];prefs.uiTheme=t[0];const target=document.documentElement;if(t[0]==='Original'){target.removeAttribute('data-ui-theme')}else{setThemeVariables(target,t);target.setAttribute('data-ui-theme',t[6])}if(save)persist()}function themeBack(fn){const b=btn('Back',fn,'←');b.classList.add('m-theme-back');return b}function showUIThemes(){const c=open('UI Theme','theme-collections');c.append(themeBack(showPreferences));Object.entries(themeCollections).forEach(([category,themes])=>{const b=btn('',()=>{if(category==='Original'){applyUITheme('Original');showUIThemes()}else{showThemeCollection(category)}});b.classList.add('m-theme-category');const preview=document.createElement('span');preview.className='m-theme-preview';preview.textContent='◈';setThemeVariables(preview,themes[0]);const label=document.createElement('span');label.className='m-theme-label';label.textContent=category;const desc=document.createElement('small');desc.textContent=themeDescriptions[category]+' · '+themes.length;label.append(desc);const arrow=document.createElement('span');arrow.textContent=themes.some(t=>t[0]===prefs.uiTheme)?'✓':'›';b.append(preview,label,arrow);c.append(b)})}function showThemeCollection(category){const c=open(category,'theme-options');c.append(themeBack(showUIThemes));themeCollections[category].forEach(t=>{const b=btn('',()=>{applyUITheme(t[0]);showThemeCollection(category)});b.classList.add('m-theme-option');if(prefs.uiTheme===t[0])b.classList.add('selected');const preview=document.createElement('span');preview.className='m-theme-preview';preview.textContent='✧';setThemeVariables(preview,t);const label=document.createElement('span');label.className='m-theme-label';label.textContent=t[0];const check=document.createElement('span');check.textContent=prefs.uiTheme===t[0]?'✓':'';b.append(preview,label,check);c.append(b)})}
  state.showGrid=!!prefs.grid;state.showVisuals=!!prefs.visuals;$('gridBtn').classList.toggle('active',state.showGrid);$('visualsBtn').classList.toggle('active',state.showVisuals);
- function showPreferences(){const c=open('Preferences','preferences');const sensitivity=document.createElement('label');sensitivity.textContent='Zoom sensitivity';const slider=document.createElement('input');slider.type='range';slider.min='.5';slider.max='2';slider.step='.1';slider.value=prefs.sensitivity;slider.oninput=()=>{prefs.sensitivity=+slider.value;persist()};sensitivity.append(slider);c.append(sensitivity);const hint=document.createElement('div');hint.className='small';hint.textContent='Navigation: drag with one finger to pan; pinch to zoom. In Select mode, drag to copy tiles; use two fingers to pan.';c.append(hint);
+ applyUITheme(prefs.uiTheme||'Original',false);
+ function showPreferences(){const c=open('Preferences','preferences');c.append(btn('UI Theme: '+(prefs.uiTheme||'Original'),showUIThemes,'<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><circle cx="8" cy="8" r="1"/><circle cx="16" cy="8" r="1"/><circle cx="7" cy="14" r="1"/><circle cx="17" cy="14" r="1"/><path d="M10 18h4"/></svg>'));const sensitivity=document.createElement('label');sensitivity.textContent='Zoom sensitivity';const slider=document.createElement('input');slider.type='range';slider.min='.5';slider.max='2';slider.step='.1';slider.value=prefs.sensitivity;slider.oninput=()=>{prefs.sensitivity=+slider.value;persist()};sensitivity.append(slider);c.append(sensitivity);const hint=document.createElement('div');hint.className='small';hint.textContent='Navigation: drag with one finger to pan; pinch to zoom. In Select mode, drag to copy tiles; use two fingers to pan.';c.append(hint);
  function check(label,value,change){const row=document.createElement('label');row.className='m-check';row.append(document.createTextNode(label));const input=document.createElement('input');input.type='checkbox';input.checked=value;input.onchange=()=>{change(input.checked);persist();sync()};row.append(input);c.append(row)}
  check('Show coordinates',prefs.coordinates,v=>prefs.coordinates=v);check('Show FPS',prefs.fps,v=>prefs.fps=v);check('Enable grid',state.showGrid,v=>{if(v!==state.showGrid)$('gridBtn').click()});check('Enable visuals',state.showVisuals,v=>{if(v!==state.showVisuals)$('visualsBtn').click()});
  c.append(btn(vp.classList.contains('light-map')?'Dark map':'Light map',()=>{$('themeBtn').click();showPreferences()}),btn('Fit map',()=>{close();fit()}));}

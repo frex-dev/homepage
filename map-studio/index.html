@@ -359,9 +359,11 @@ html.mobile-studio .modal{max-height:calc(100dvh - 20px);padding:12px}html.mobil
 /* Mobile-only refinement */
 #mobileUI .m-support button{background:#ffc0c5;color:#59232a;border-color:#ff929d;font-weight:750}
 #mobileUI .m-social-icon{display:grid;place-items:center;width:34px;height:34px;flex:0 0 34px;border-radius:7px;color:white}
+#mobileUI .m-social-icon.dm-link{background:transparent!important}
+#mobileUI .m-social-icon.dm-link img{width:34px!important;height:34px!important;border-radius:7px}
 #mobileUI .m-left button>span,#mobileUI .m-tileset button>span{font-size:23px;line-height:1}
 #mobileUI .m-left button,#mobileUI .m-tileset button{height:56px;min-height:56px;width:var(--tool);flex-direction:column;font-size:10px}
-#mobileUI .m-tileset{position:absolute;right:var(--right);bottom:var(--bottom)}
+#mobileUI .m-tileset{position:absolute;right:var(--right);bottom:var(--bottom);display:flex;flex-direction:column;gap:5px}
 #mobileUI .m-picked{display:grid;place-items:center;background:#202b3cee;border:1px solid #34435a;border-radius:7px;pointer-events:none}
 #mobileUI .m-picked canvas{width:100%;height:100%;object-fit:contain}
 #mobileUI .m-recent{right:calc(var(--right) + var(--tool) + 5px)}
@@ -373,6 +375,9 @@ html.mobile-studio .modal{max-height:calc(100dvh - 20px);padding:12px}html.mobil
 #mobileUI .m-atlas-scroll .atlas-frame{background:#d5dbe2;margin:auto;flex-shrink:0}
 #mobileUI #atlasInfo{display:none}
 @media(max-height:330px){#mobileUI .m-left button,#mobileUI .m-tileset button{height:46px;min-height:46px}#mobileUI #atlasTabs button{min-height:30px}}
+#mobileUI .m-atlas-panel{width:100%;height:100%;max-height:100%;padding:4px;border-radius:8px}
+#mobileUI .m-atlas-panel .m-panelhead{display:none}
+#mobileUI .m-overlay:has(.m-atlas-panel){padding:4px}
 </style>
 </head>
 <body>
@@ -760,7 +765,8 @@ function initMobileStudio(){
  const viewButton=btn('View',showViews);put('mTop','undoBtn');put('mTop',layerButton);put('mTop',viewButton);put('mTop','redoBtn');put('mDonate','donateBtn');put('mSupport',btn('Support',showSupport));
  put('mLeft',btn('Preferences',showPreferences,'⚙'));put('mLeft',btn('Menu',showMenu,'☰'));
  ['visualsBtn','gridBtn','fitBtn'].forEach(id=>put('mQuick',id));put('mRight','tileTools');put('mRight','objectTools');put('mRecent','recentTiles');put('mReadout','coordLabel');
- const atlas=$('atlasSection'),atlasFrame=atlas.querySelector('.atlas-frame');storage.append(atlas);const picked=el('mPicked');put('mTileset',btn('Tileset',showAtlas,'▦'));
+ const atlas=$('atlasSection'),atlasFrame=atlas.querySelector('.atlas-frame');storage.append(atlas);const picked=el('mPicked');put('mTileset',btn('Save',quickSave,'▣'));put('mTileset',btn('Tileset',showAtlas,'▦'));
+ function quickSave(){try{const a=getSaved(),id=$('savedSelect').value,i=a.findIndex(x=>x.id===id),name=i>=0?a[i].name:state.projectName||'Untitled map',snapshot=projectSnapshot(name);if(i>=0){snapshot.id=a[i].id;a[i]=snapshot}else{a.push(snapshot)}localStorage.setItem(SAVE_KEY,JSON.stringify(a));refreshSaved();$('savedSelect').value=snapshot.id;updateSavedMenuLabel(name);dirty=false;updateStats();toast('Map saved successfully')}catch(e){toast('Could not save map')}}
  const menuNodes=[$('mapPropertiesBtn'),$('tmxInput').closest('.filebtn'),$('exportBtn'),$('savedMenuBtn').closest('.saved-menu-wrap'),$('newBtn'),$('screenshotBtn'),$('saveProgressBtn')];
  function showMenu(){const c=open('Main menu','main');const resize=btn('Map size',showSize);for(let i=0;i<menuNodes.length;i++){c.append(menuNodes[i]);if(i===3)c.append(resize)}cleanup=()=>{menuNodes.forEach(n=>storage.append(n));$('savedMenu').classList.add('hidden')};}
  menuNodes.forEach(n=>{storage.append(n);if(n.matches('button'))n.addEventListener('click',()=>close(),{capture:false});});

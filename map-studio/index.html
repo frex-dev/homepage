@@ -664,6 +664,20 @@ html:not(.mobile-studio)[data-ui-theme] #exportBtn img,
 html:not(.mobile-studio)[data-ui-theme] #saveProgressBtn img{
   filter:var(--mt-filter)!important;
 }
+html:not(.mobile-studio) .actions>.filebtn{
+  margin:0!important;
+  padding:0!important;
+  display:flex;
+  align-items:center;
+  height:36px;
+}
+html:not(.mobile-studio) .actions>.filebtn>button{
+  margin:0!important;
+  height:36px;
+  display:inline-flex;
+  align-items:center;
+  justify-content:center;
+}
 </style>
 </head>
 <script>(()=>{const r=document.documentElement;if(!r.classList.contains('mobile-studio')||window.studioInstalled())return;let restore=false;document.addEventListener('fullscreenchange',()=>{restore=!document.fullscreenElement});document.addEventListener('pointerup',()=>{if(restore&&!document.fullscreenElement&&r.requestFullscreen){r.requestFullscreen().then(()=>{restore=false;screen.orientation?.lock?.('landscape').catch(()=>{})}).catch(()=>{})}},true)})();</script>

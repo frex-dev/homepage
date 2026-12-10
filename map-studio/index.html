@@ -634,6 +634,21 @@ html.mobile-studio body,html.mobile-studio body *{font-weight:700!important}
 @media (max-width:540px){
  #mobileUI .m-quick{grid-template-columns:repeat(2,minmax(0,1fr));max-width:104px}
 }
+html:not(.mobile-studio) body{height:100vh;height:100dvh;display:flex;flex-direction:column;overflow:hidden}
+html:not(.mobile-studio) header{flex:0 0 auto;align-items:center}
+html:not(.mobile-studio) main{display:grid;flex:1 1 0;height:auto;min-height:0;grid-template-columns:minmax(0,1fr) clamp(240px,26vw,350px);grid-template-rows:minmax(0,1fr)}
+html:not(.mobile-studio) .actions{display:flex;flex-wrap:wrap;align-items:center;gap:6px;min-width:0}
+html:not(.mobile-studio) .actions>button,
+html:not(.mobile-studio) .actions>.filebtn,
+html:not(.mobile-studio) .actions>.saved-menu-wrap{flex-shrink:0;align-self:center}
+html:not(.mobile-studio) .viewbar,
+html:not(.mobile-studio) .toolbar{flex:0 0 auto;align-items:center;flex-wrap:wrap}
+html:not(.mobile-studio) .viewbar button,
+html:not(.mobile-studio) .toolbar button,
+html:not(.mobile-studio) .toolgrid button{display:inline-flex;align-items:center;justify-content:center;white-space:nowrap;gap:7px}
+html:not(.mobile-studio) .sidebody{overflow-y:auto;overflow-x:hidden}
+html:not(.mobile-studio) #atlasSection{flex:0 0 auto}
+html:not(.mobile-studio) .view-separator{width:1px;height:24px;background:var(--line);flex-shrink:0}
 </style>
 </head>
 <script>(()=>{const r=document.documentElement;if(!r.classList.contains('mobile-studio')||window.studioInstalled())return;let restore=false;document.addEventListener('fullscreenchange',()=>{restore=!document.fullscreenElement});document.addEventListener('pointerup',()=>{if(restore&&!document.fullscreenElement&&r.requestFullscreen){r.requestFullscreen().then(()=>{restore=false;screen.orientation?.lock?.('landscape').catch(()=>{})}).catch(()=>{})}},true)})();</script>

@@ -1,10 +1,11 @@
 <!doctype html>
 <html lang="en">
 <head>
-<script>if(/Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent)|| (navigator.maxTouchPoints>1&&matchMedia('(any-pointer: coarse)').matches))document.documentElement.classList.add('mobile-studio');</script>
+<script>if(/Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent)||(navigator.maxTouchPoints>1&&matchMedia('(any-pointer: coarse)').matches))document.documentElement.classList.add('mobile-studio');</script>
 <link rel="icon" type="image/png" href="./head13.png"><link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png"><link rel="apple-touch-icon" sizes="192x192" href="./icon-192.png">
 <link rel="manifest" href="./manifest.json"><meta name="theme-color" content="#0b0f16">
-<script>window.studioInstalled=()=>navigator.standalone===true||matchMedia('(display-mode: standalone)').matches||matchMedia('(display-mode: minimal-ui)').matches||(matchMedia('(display-mode: fullscreen)').matches&&!document.fullscreenElement&&!document.webkitFullscreenElement);</script><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<script>window.studioInstalled=()=>navigator.standalone===true||matchMedia('(display-mode: standalone)').matches||matchMedia('(display-mode: minimal-ui)').matches;</script>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>MMC Map Studio - Mini Militia Classic Map Maker &amp; TMX Editor</title>
 <meta name="description" content="Create custom Mini Militia Classic maps with MMC Map Studio. Design tile-based maps, place objects and import or export TMX files with this free online map editor.">
 <style>
@@ -649,6 +650,20 @@ html:not(.mobile-studio) #layerList .layerrow .layername{font-size:12px;font-wei
 html:not(.mobile-studio) .sidebody{overflow-y:auto;overflow-x:hidden}
 html:not(.mobile-studio) #atlasSection{flex:0 0 auto}
 html:not(.mobile-studio) .view-separator{width:1px;height:24px;background:var(--line);flex-shrink:0}
+html:not(.mobile-studio)[data-ui-theme] #exportBtn,
+html:not(.mobile-studio)[data-ui-theme] #saveProgressBtn{
+  background:var(--mt-bg)!important;
+  color:var(--mt-fg)!important;
+  border:1px solid var(--mt-border)!important;
+  border-radius:var(--mt-radius)!important;
+  box-shadow:var(--mt-shadow)!important;
+  text-shadow:var(--mt-text-shadow)!important;
+  font-weight:700!important;
+}
+html:not(.mobile-studio)[data-ui-theme] #exportBtn img,
+html:not(.mobile-studio)[data-ui-theme] #saveProgressBtn img{
+  filter:var(--mt-filter)!important;
+}
 </style>
 </head>
 <script>(()=>{const r=document.documentElement;if(!r.classList.contains('mobile-studio')||window.studioInstalled())return;let restore=false;document.addEventListener('fullscreenchange',()=>{restore=!document.fullscreenElement});document.addEventListener('pointerup',()=>{if(restore&&!document.fullscreenElement&&r.requestFullscreen){r.requestFullscreen().then(()=>{restore=false;screen.orientation?.lock?.('landscape').catch(()=>{})}).catch(()=>{})}},true)})();</script>
@@ -1107,7 +1122,7 @@ document.addEventListener('fullscreenchange',renderRecentTiles);
  const prompt=document.createElement('div');prompt.id='landscapePrompt';
  prompt.innerHTML='<div><h2>Rotate your device</h2><p>Rotate your device to use the landscape editor.</p><button type="button">Enable Fullscreen</button><p id="fullscreenHint" role="status"></p></div>';
  document.body.appendChild(prompt);
- if(window.studioInstalled()){if(touch){btn.hidden=true;btn.style.display='none';}prompt.querySelector('button').style.display='none';document.dispatchEvent(new Event('studioDisplayReady'));return;}
+ if(touch&&window.studioInstalled()){btn.hidden=true;btn.style.display='none';prompt.querySelector('button').style.display='none';document.dispatchEvent(new Event('studioDisplayReady'));return;}
  const active=()=>document.fullscreenElement||document.webkitFullscreenElement;
  const chooser=document.createElement('div');chooser.id='displayModePrompt';
  chooser.innerHTML=`<div class="modal" role="dialog" aria-modal="true" aria-labelledby="modeTitle"><h2 id="modeTitle">MMC Map Studio</h2><p class="small">Choose your display mode</p><button class="mode-choice" id="chooseFull"><svg viewBox="0 0 24 24" fill="none" stroke="#78e3b7" stroke-width="2"><path d="M8 3H3v5m13-5h5v5M3 16v5h5m13-5v5h-5"/></svg><span>Fullscreen mode<small>Immersive editing experience</small></span></button><button class="mode-choice" id="chooseNormal"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="13" rx="2"/><path d="M12 17v4m-4 0h8"/></svg><span>Normal mode<small>Continue in your browser window</small></span></button></div>`;

@@ -644,8 +644,14 @@ html:not(.mobile-studio) .actions>.saved-menu-wrap{flex-shrink:0;align-self:cent
 html:not(.mobile-studio) .viewbar,
 html:not(.mobile-studio) .toolbar{flex:0 0 auto;align-items:center;flex-wrap:wrap}
 html:not(.mobile-studio) .viewbar button,
-html:not(.mobile-studio) .toolbar button,
-html:not(.mobile-studio) .toolgrid button{display:inline-flex;align-items:center;justify-content:center;white-space:nowrap;gap:7px}
+html:not(.mobile-studio) .toolbar button{display:inline-flex;align-items:center;justify-content:center;white-space:nowrap;gap:7px}
+html:not(.mobile-studio) .toolgrid,
+html:not(.mobile-studio) #layerList{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px}
+html:not(.mobile-studio) .toolgrid button,
+html:not(.mobile-studio) #layerList .layerrow{display:flex;position:relative;align-items:center;justify-content:center;width:100%;height:36px;min-height:36px;min-width:0;padding:5px 3px 5px 23px;font-size:12px;font-weight:700!important;white-space:nowrap;gap:0}
+html:not(.mobile-studio) .toolgrid button .ui-icon,
+html:not(.mobile-studio) #layerList .layerrow .layer-icon{position:absolute;left:7px;top:50%;transform:translateY(-50%);width:16px;height:16px}
+html:not(.mobile-studio) #layerList .layerrow .layername{font-size:12px;font-weight:700!important;padding:0;text-align:center}
 html:not(.mobile-studio) .sidebody{overflow-y:auto;overflow-x:hidden}
 html:not(.mobile-studio) #atlasSection{flex:0 0 auto}
 html:not(.mobile-studio) .view-separator{width:1px;height:24px;background:var(--line);flex-shrink:0}

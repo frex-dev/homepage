@@ -1415,11 +1415,22 @@ function fitDesktopControls(){
   const width=section.clientWidth;if(!width||!section.clientHeight)return;
   const outer=e=>{const c=getComputedStyle(e);return e.getBoundingClientRect().height+(parseFloat(c.marginTop)||0)+(parseFloat(c.marginBottom)||0)};
   const c=getComputedStyle(section),r=getComputedStyle(recent),gap=parseFloat(r.columnGap)||0,rgap=parseFloat(r.rowGap)||0;
-  const cols=r.gridTemplateColumns.split(' ').length||5,rows=Math.ceil((recent.children.length||10)/cols);
-  const available=Math.max(1,section.clientHeight-(parseFloat(c.paddingTop)||0)-(parseFloat(c.paddingBottom)||0)-outer(title)-outer(tabs)-(parseFloat(r.marginTop)||0)-(parseFloat(r.marginBottom)||0)-rgap*(rows-1)-4);
-  const ideal=(width-gap*(cols-1))/cols;
-  const scale=Math.min(1,available/(width+rows*ideal));
-  const cell=Math.max(1,Math.floor(ideal*scale)),atlas=Math.max(1,Math.min(width,Math.floor(available-rows*cell)));
+  const cols=r.gridTemplateColumns.split(' ').length||5;
+  const ideal=Math.floor((width-gap*(cols-1))/cols);
+  const available=Math.max(1,section.clientHeight-(parseFloat(c.paddingTop)||0)-(parseFloat(c.paddingBottom)||0)-outer(title)-outer(tabs)-(parseFloat(r.marginTop)||0)-(parseFloat(r.marginBottom)||0)-4);
+
+  const maxRows=Math.ceil(recent.children.length/cols);
+  const rows=maxRows>=3&&available>=width+3*ideal+2*rgap?3:Math.min(2,maxRows);
+
+  Array.from(recent.children).forEach((tile,i)=>{
+    tile.style.display=i<cols*rows?'':'none';
+  });
+
+  const usable=available-rgap*Math.max(0,rows-1);
+  const scale=Math.min(1,usable/(width+rows*ideal));
+  const cell=Math.max(1,Math.floor(ideal*scale));
+  const atlas=Math.max(1,Math.min(width,Math.floor(usable-rows*cell)));
+
   section.style.setProperty('--fit-atlas',atlas+'px');
   section.style.setProperty('--fit-cell',cell+'px');
   section.style.setProperty('--fit-recents',Math.min(width,cell*cols+gap*(cols-1))+'px');

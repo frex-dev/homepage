@@ -1262,8 +1262,8 @@ function applyMapTheme(mode,save=true){
   mapThemeMode=['dark','light','game'].includes(mode)?mode:'dark';
   const vp=$('mapViewport');vp.classList.toggle('light-map',mapThemeMode==='light');
   vp.classList.toggle('game-map',mapThemeMode==='game');
-  setThemeButton(mapThemeMode==='game');
-  if(mapThemeMode==='light')$('themeBtn').innerHTML='<svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="m3 17 5-5 4 4 4-6 5 7"/><circle cx="8" cy="8" r="1"/></svg>Game';
+  setThemeButton(mapThemeMode==='dark');
+  if(mapThemeMode==='game')$('themeBtn').innerHTML='<svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="m3 17 5-5 4 4 4-6 5 7"/><circle cx="8" cy="8" r="1"/></svg>Game map';
   $('themeBtn').title='Switch to '+mapThemeActionLabel();
   if(save){try{localStorage.setItem('mmcMapStudioTheme',mapThemeMode)}catch{}}
   draw();drawMinimap();

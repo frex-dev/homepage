@@ -787,7 +787,7 @@ function getSpriteImage(spriteName){if(!spriteName)return null;if(!spriteImageCa
 const layerNames=['tilebg','tile','objects'];
 const state={w:16,h:9,tw:64,th:64,activeLayer:'tile',view:'all',tool:'paint',zoom:1,showGrid:true,showVisuals:false,selectedTile:1,atlasName:'Jungle',atlas:null,atlasCols:15,atlasRows:15,atlasCount:225,background:'bgJungle.png',objects:[],selectedObjectId:null,history:[],future:[],space:false,dragging:false,lastCell:null,projectName:'UNTITLED',author:'MMC Studio',revision:1,version:'1.0.0',panStart:null,gesture:null,objectMode:'add',editingId:null,selection:null,selectStart:null,tileClipboard:null,atlasSelection:null,atlasDragStart:null,pasteAt:null};
 const MOBILE=document.documentElement.classList.contains('mobile-studio');
-const mobileDefaults={sensitivity:1,coordinates:false,fps:false,grid:true,visuals:false,adaptiveGrid:true,autoHide:false,preview3d:false,fullscreenAlign:true,buttonOpacity:100,smoothZoom:true,highRefresh:true,autosave:false,cameraYaw:0,cameraTilt:50,cameraDepth:32};
+const mobileDefaults={sensitivity:1,coordinates:false,fps:false,grid:true,visuals:false,adaptiveGrid:true,mapBorder:true,autoHide:false,preview3d:false,fullscreenAlign:true,buttonOpacity:100,smoothZoom:true,highRefresh:true,autosave:false,cameraYaw:0,cameraTilt:50,cameraDepth:32};
 let mobilePrefs={...mobileDefaults};if(MOBILE)try{const saved=JSON.parse(localStorage.getItem('mmcMobilePrefs')||'{}');if(saved&&typeof saved==='object')Object.assign(mobilePrefs,saved)}catch{}
 function mobileControlsHidden(){return MOBILE&&mobilePrefs.autoHide&&state.zoom*TILE<16}
 function syncMobileZoomUI(){const ui=$('mobileUI');if(ui)ui.classList.toggle('m-auto-hidden',mobileControlsHidden())}
@@ -938,12 +938,11 @@ function renderMap(){
     mapCtx.lineWidth=1/zoom;
     mapCtx.beginPath();
 
-    for(let x=visibleTiles.x0;x<=visibleTiles.x1;x++){
+    for(let x=visibleTiles.x0;x<=visibleTiles.x1;x++){if(mobileGrid&&!mobilePrefs.mapBorder&&(x===0||x===state.w))continue;
       mapCtx.moveTo(x*TILE,0);
       mapCtx.lineTo(x*TILE,state.h*TILE);
     }
-
-    for(let y=visibleTiles.y0;y<=visibleTiles.y1;y++){
+    for(let y=visibleTiles.y0;y<=visibleTiles.y1;y++){if(mobileGrid&&!mobilePrefs.mapBorder&&(y===0||y===state.h))continue;
       mapCtx.moveTo(0,y*TILE);
       mapCtx.lineTo(state.w*TILE,y*TILE);
     }
@@ -970,7 +969,7 @@ function renderMap(){
   }
 
   drawPastePreview();
-  if(mobileGrid&&!showInnerGrid){
+  if(mobileGrid&&!showInnerGrid&&mobilePrefs.mapBorder){
     mapCtx.save();
     mapCtx.strokeStyle=$('mapViewport').classList.contains('light-map')?'rgba(0,0,0,.85)':'rgba(145,164,190,.85)';
     mapCtx.lineWidth=1/Math.max(state.zoom,0.005);
@@ -1391,6 +1390,7 @@ function persist(){prefs.grid=state.showGrid;prefs.visuals=state.showVisuals;try
  check('Show coordinates',prefs.coordinates,v=>prefs.coordinates=v);check('Show FPS',prefs.fps,v=>prefs.fps=v);check('Enable grid',state.showGrid,v=>{if(v!==state.showGrid)$('gridBtn').click()});check('Enable visuals',state.showVisuals,v=>{if(v!==state.showVisuals)$('visualsBtn').click()});
  check('Adaptive grid (hide below 25%)',prefs.adaptiveGrid,v=>prefs.adaptiveGrid=v);
  check('Auto-hide controls when zoomed out',prefs.autoHide,v=>prefs.autoHide=v);
+ check('Show map border',prefs.mapBorder,v=>prefs.mapBorder=v);
  check('Fullscreen edge alignment',prefs.fullscreenAlign,v=>prefs.fullscreenAlign=v);
  check('Smooth zoom',prefs.smoothZoom,v=>{prefs.smoothZoom=v;if(!v)cancelSmoothPinch()});
  check('High refresh rate (up to 120 Hz)',prefs.highRefresh,v=>{prefs.highRefresh=v;nextMapFrame=0});

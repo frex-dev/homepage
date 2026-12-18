@@ -1489,7 +1489,7 @@ function persist(){prefs.grid=state.showGrid;prefs.visuals=state.showVisuals;try
  atlasScroll.addEventListener('pointerup',e=>{
    if(!ap.has(e.pointerId))return;stop(e);cancelAtlasHold();ap.delete(e.pointerId);
    if(ablock){if(!ap.size){ablock=false;ag=null}return}
-   const a=astart;astart=null;if(!a||!a.armed||!a.cell)return;
+   const a=astart;astart=null;if(!a||!a.cell||(a.moved&&!a.armed))return;
    const end=atlasCellFromEvent(e,true)||a.cell;
    if(a.moved){
      const r=selectionRect(a.cell,end),data=[];

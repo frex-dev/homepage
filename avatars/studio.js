@@ -4,7 +4,7 @@ const $=id=>document.getElementById(id);
 const clone=o=>JSON.parse(JSON.stringify(o));
 const BASE=800;
 const STORAGE='fantomx-custom-presets-v2';
-const DEFAULT={bulletSize:100,bulletSpeed:100,model:'',boots:'#646464',gloves:'#323232',head:'',face:'faceType1',hair:'',hairBack:'',hat:'hat10',hatBack:'hatBack4',burn:'',eye:'eye6',brow:'brow4',mouth:'mouth1',mustache:'',beard:'',glasses:'',skin:'#d7c8b4',hairColor:'#333333',body:'',bodyType:'bodyType1',shirt:'shirt1',vest:'vest2',belt:'',arm:'',armType:'armType1',sleeve:'sleeve1',glove:true,leg:'',legType:'legType1',pant:'pant9',shoe:true,pose:'standing',weapon:'',angle:0,flip:false,zoom:100,bg:'transparent',headY:0,armAngle:0,legSpread:0,weaponX:0,weaponY:0,grip:'single'};
+const DEFAULT={gunSize:100,fxSize:100,cadence:100,bulletSize:100,bulletSpeed:100,model:'',boots:'#646464',gloves:'#323232',head:'',face:'faceType1',hair:'',hairBack:'',hat:'hat10',hatBack:'hatBack4',burn:'',eye:'eye6',brow:'brow4',mouth:'mouth1',mustache:'',beard:'',glasses:'',skin:'#d7c8b4',hairColor:'#333333',body:'',bodyType:'bodyType1',shirt:'shirt1',vest:'vest2',belt:'',arm:'',armType:'armType1',sleeve:'sleeve1',glove:true,leg:'',legType:'legType1',pant:'pant9',shoe:true,pose:'standing',weapon:'',angle:0,flip:false,zoom:100,bg:'transparent',headY:0,armAngle:0,legSpread:0,weaponX:0,weaponY:0,grip:'single'};
 const roster=['NOOBIE','Gunther','Viktor','Rutger','Hondo','Kane','Carlos','Sarge','Sonya','Vargho','Tex','Mecha-Doodle','Kringle','Roy Rage','Bob Zombie','Crash Cart Joe','A.C.E.','Shastar','Dipin Baldeep','Yowie','Vasuki','Reaper'];
 const shades=['#000000','#191919','#323232','#646464','#ffffff','#675041','#56643c','#324b70'];
 const pistols=['desertEagle','gDesertEagle','uzi','tec9','magnum'];
@@ -36,15 +36,18 @@ const mounts={
  sawgun:[.01,.3,0,0,.23,.77],machete:[.1,.5,25,-5,.12,.5],shield:[.1,.5,17,5,.22,.55],
  deflector:[.1,.5,30,15,.24,.5],rg6:[.15,.5,44,12,.28,.67],m61:[.1,.5,0,0,.29,.67]
 };
-const poses={standing:'Standing',ready:'Ready',aim:'Aiming',walk:'Walk forward',reverse:'Walk backward',gunwalk:'Armed walk',crouch:'Crouched',duck:'Crouch & rise',crawl:'Low forward',retreat:'Low backward',flight:'Fly',roll:'Roll',pickup:'Pick up',run:'Run forward',runBack:'Run backward',gunback:'Armed reverse',rollBack:'Roll backward',talk:'Speaking',fire:'Fire'};
+const extra={idle:'Breathing',sleep:'Sleep',nap:'Crouched sleep',flinch:'Hit reaction',fall:'Shot & fall',down:'Knocked down',rise:'Get up',punch:'Melee punch',slash:'Machete swing',kick:'Kick',wave:'Wave',jump:'Jump',lowfire:'Crouch fire'};
+const shoots=k=>k==='fire'||k==='lowfire';
+const poses={standing:'Standing',ready:'Ready',aim:'Aiming',walk:'Walk forward',reverse:'Walk backward',gunwalk:'Armed walk',crouch:'Crouched',duck:'Crouch & rise',crawl:'Low forward',retreat:'Low backward',flight:'Fly',roll:'Roll',pickup:'Pick up',run:'Run forward',runBack:'Run backward',gunback:'Armed reverse',rollBack:'Roll backward',talk:'Speaking',fire:'Fire',...extra};
 let phase=0,playing=true,lastTime=0,rate=1;
-const loops={walk:1,reverse:1,gunwalk:1,run:.6,runBack:.6,gunback:1,rollBack:1,talk:2,fire:.6,duck:2,crawl:1.2,retreat:1.2,flight:2,roll:1,pickup:2};
+let repeat=true;
+const loops={idle:2.8,sleep:3.6,nap:3.2,flinch:.65,fall:1.55,rise:1.3,punch:.66,slash:.78,kick:.86,wave:1.9,jump:1.1,lowfire:.6,walk:1,reverse:1,gunwalk:1,run:.6,runBack:.6,gunback:1,rollBack:1,talk:2,fire:.6,duck:2,crawl:1.2,retreat:1.2,flight:2,roll:1,pickup:2};
 function motion(s,t){
  const a=t*2*Math.PI,step=Math.sin(a),lift=Math.cos(a),low=['crawl','retreat'].includes(s.pose);
  const dir=['reverse','retreat','runBack','gunback','rollBack'].includes(s.pose)?-1:1;
  const stride=['walk','reverse','gunwalk','gunback','run','runBack'].includes(s.pose);
  const down=Math.max(0,Math.min(1,.5-lift)),ease=down*down*(3-2*down);
- const bend=low||s.pose==='crouch'?1:s.pose==='duck'?ease:s.pose==='pickup'?.65*ease:0;
+ const bend=low||['nap','lowfire','crouch'].includes(s.pose)?1:s.pose==='duck'?ease:s.pose==='pickup'?.65*ease:0;
  const p={...(DRAW[s.pose]||DRAW.standing),bend,lx:0,ly:0,rx:0,ry:0,turn:0,bob:0,swing:0};
  p.body=0;p.h=0;p.lean=0;p.frontLeg=p.backLeg=0;p.spread=0;
  if(stride){
@@ -77,6 +80,53 @@ function motion(s,t){
   p.h=(s.model?6:3)*Math.sin(3*a);p.lift=1.6*Math.max(0,Math.sin(2*a))**3;
   p.open=[0,1,2,1,0,2,1,0,0,1,2,1,2,0,1,0][Math.floor(t*16)%16]
  }
+ const smooth=(lo,hi,x=t)=>{const f=Math.min(1,Math.max(0,(x-lo)/(hi-lo)));return f*f*(3-2*f)};
+ const beat=(x,y,z)=>smooth(x,y)-smooth(y,z);
+ if(s.pose==='sleep'||s.pose==='nap'){
+  p.sleep=true;p.h=5*step;p.nod=8+3*step;p.lean=3+2*step;
+  if(s.pose==='sleep'){
+   p.turn=-90;p.bob=144;p.frontArm=86;p.backArm=72;p.frontLeg=-5;p.backLeg=3
+  }else{
+   p.nod=16+4*step;p.lean=9+2*step;p.frontArm=50;p.backArm=25
+  }
+ }
+ if(['fall','down','rise'].includes(s.pose)){
+  const q=s.pose==='rise'?1-t:s.pose==='down'?1:t;
+  const drop=smooth(.13,.56,q),flinch=smooth(.06,.14,q)-smooth(.14,.44,q);
+  const bounce=smooth(.56,.61,q)-smooth(.61,.7,q);
+  p.turn=-92*drop+5*bounce;
+  // Rotate around the rear heel until the body makes ground contact.
+  const rot=drop*Math.PI/2;
+  p.bob=245-Math.max(245*Math.cos(rot)+49*Math.sin(rot),98*Math.sin(rot))-17*bounce-4*flinch;
+  p.shift=-152*Math.sin(rot)-22*flinch;p.lean=-19*flinch;p.nod=-14*flinch+6*drop;
+  p.frontLeg=-23*flinch-7*drop;p.backLeg=26*flinch+6*drop;
+  p.frontArm=103-74*flinch-30*drop;p.backArm=56-68*flinch+20*drop;
+  p.swing=36*drop-42*flinch;p.sleep=q>.43
+ }
+ if(s.pose==='flinch'){
+  const f=beat(.06,.2,.89);p.lean=-22*f;p.nod=-15*f;p.h=9*f;p.bob=15*f;p.swing=-31*f;p.frontArm-=70*f;p.backArm-=35*f
+ }
+ if(s.pose==='punch'||s.pose==='slash'){
+  const wind=beat(0,.23,.41),hit=beat(.23,.43,.88);
+  p.shift=32*hit-11*wind;p.lean=14*hit-9*wind;p.nod=-p.lean*.65;
+  p.frontLeg=14*hit;p.backLeg=-13*hit;p.bob=6*hit;
+  p.backArm=50+52*hit;p.frontArm=76+44*wind-97*hit;p.extension=1+.28*hit;
+  if(s.pose==='slash'){p.swing=8-83*wind+40*hit;p.frontArm=18-72*wind+38*hit}
+ }
+ if(s.pose==='kick'){
+  const wind=beat(0,.23,.4),hit=beat(.2,.45,.95);
+  p.frontLeg=-99*hit+17*wind;p.lx=58*hit;p.ly=-24*hit;p.lean=-16*hit;
+  p.frontArm=99+36*hit;p.backArm=50-78*hit
+ }
+ if(s.pose==='jump'){
+  const f=Math.max(0,Math.min(1,(t-.14)/.7)),air=4*f*(1-f);
+  p.bob=26*(beat(0,.14,.26)+beat(.75,.84,1))-145*air;p.frontLeg=42*air;p.backLeg=-32*air;
+  p.frontArm=103+61*air;p.backArm=56-96*air;p.lean=8*air;p.swing=-20*air
+ }
+ if(s.pose==='wave'){
+  const up=smooth(0,.17)-smooth(.83,1);p.frontArm=103+up*(141+21*Math.sin(a*3));p.nod=5*step
+ }
+ if(s.pose==='idle'){p.h=4*step;p.lean=1.7*step;p.frontArm+=3*lift;p.backArm-=3*step;p.swing=2*step}
  return p;
 }
 const weaponNames={aa12:'AA-12',ak47:'AK-47',desertEagle:'Desert Eagle',gDesertEagle:'Gold Desert Eagle',emp:'EMP',flamethrower:'Flamethrower',hunting:'Hunting rifle',m16:'M16',m1881:'M1881',m61:'M61',machete:'Machete',magnum:'Magnum',mp5:'MP5',rg6:'RG6',sawgun:'Saw gun',shotgun:'Shotgun',smaw:'SMAW',sniper:'Sniper',tavor:'Tavor',tec9:'TEC-9',uzi:'Uzi',xm8:'XM8',shield:'Shield',deflector:'Deflector'};
@@ -93,7 +143,7 @@ function sanitize(raw){
   else if(k==='pose'){if(Object.hasOwn(poses,raw[k]))s[k]=raw[k];}
   else if(k==='bg'){if(['transparent','dark','light'].includes(raw[k]))s[k]=raw[k];}
   else if(typeof s[k]==='boolean'){if(typeof raw[k]==='boolean')s[k]=raw[k];}
-  else if(typeof s[k]==='number'){let ranges={bulletSize:[50,200],bulletSpeed:[50,250],zoom:[70,145],angle:[-70,70],headY:[-40,40],armAngle:[-35,35],legSpread:[-25,60],weaponX:[-90,90],weaponY:[-90,90]};let r=ranges[k]||[-100,100];s[k]=bounded(raw[k],r[0],r[1],s[k]);}
+  else if(typeof s[k]==='number'){let ranges={gunSize:[60,145],fxSize:[50,180],cadence:[50,200],bulletSize:[50,200],bulletSpeed:[50,250],zoom:[70,145],angle:[-70,70],headY:[-40,40],armAngle:[-35,35],legSpread:[-25,60],weaponX:[-90,90],weaponY:[-90,90]};let r=ranges[k]||[-100,100];s[k]=bounded(raw[k],r[0],r[1],s[k]);}
   else if(typeof raw[k]==='string'&&(raw[k]===''||Object.hasOwn(frames,raw[k])))s[k]=raw[k];
  }
  if(!Object.hasOwn(raw,'model')&&raw.head&&raw.body){let i=Number(raw.body.slice(4))-1;if(roster[i]&&raw.head==='head'+(i||1))s.model=roster[i]}
@@ -116,7 +166,7 @@ function change(patch,{rebuild=false,message}={}){
 }
 function sync(rebuild=false){
  $('save').disabled=!!state.model;
- const motionID=state.pose==='fire'?'fire-'+state.weapon:state.pose;if(currentPose!==motionID){currentPose=motionID;phase=0;playing=true;lastTime=0}render();$('undo').disabled=undoStack.length===0;$('redo').disabled=redoStack.length===0;
+ const motionID=shoots(state.pose)?state.pose+'-'+state.weapon:state.pose;if(currentPose!==motionID){currentPose=motionID;phase=0;playing=true;lastTime=0}render();$('undo').disabled=undoStack.length===0;$('redo').disabled=redoStack.length===0;
  $('zoom').value=state.zoom;$('zoomValue').textContent=state.zoom+'%';
  $('poseLabel').textContent=(state.model||'Custom')+' · '+poses[state.pose];
  $('flip').classList.toggle('active',state.flip);$('flip').setAttribute('aria-pressed',String(state.flip));
@@ -168,7 +218,7 @@ const backs={hatBack1:[40,29],hatBack2:[239,135],hatBack3:[241,140],hatBack4:[78
 const intervals={aa12:.45,ak47:.1,desertEagle:.25,gDesertEagle:.2,hunting:.55,m16:.5,m1881:.25,m61:.08,magnum:.6,mp5:.06,shotgun:.75,sniper:.8,tavor:.12,tec9:.15,uzi:.1,xm8:.085,emp:1.5,flamethrower:.15,rg6:.25,sawgun:1,smaw:1.25};
 const muzzles={aa12:[.916,.348],ak47:[.982,.26],desertEagle:[.90,.19],gDesertEagle:[.926,.193],hunting:[.982,.32],m16:[.98,.30],m1881:[.946,.195],m61:[.98,.53],magnum:[.96,.25],mp5:[.969,.27],shotgun:[.975,.215],sniper:[.985,.335],tavor:[.994,.37],tec9:[.935,.16],uzi:[.963,.22],xm8:[.982,.38],smaw:[.98,.36],rg6:[.972,.36],emp:[.98,.5],sawgun:[.98,.48],flamethrower:[.96,.27]};
 const pulses=k=>Math.max(1,Math.round(1.2/(intervals[k]||1)));
-const durationFor=s=>s.pose==='fire'?pulses(s.weapon)*intervals[s.weapon]:loops[s.pose];
+const durationFor=s=>shoots(s.pose)?pulses(s.weapon)*intervals[s.weapon]*100/s.cadence:loops[s.pose];
 // M16::updateItemStep emits three rounds per trigger.
 function roundAge(key,t){
  const a=t*intervals[key];
@@ -184,25 +234,39 @@ function fireFX(ctx,hand,theta,t,key,gx,gy,scale,s,launch,aimTheta){
   ctx.save();ctx.globalAlpha=Math.max(0,Math.min(1,opacity));draw(ctx,name,X,Y,{scale:z,angle:rotation});ctx.restore()
  };
  const smoke=(X,Y,z,a)=>sprite('smoke',X,Y,z,t*100,a);
+ const size=s.fxSize/100;
  if(key==='flamethrower'){
+  // Each packet ages independently, including across the loop seam.
   for(let j=5;j>=0;j--){
-   const f=(j+t)/6;
-   sprite('flame1',22+235*f,-26*f*f+5*Math.sin(10*f),.145+.32*f, -9*f,1-f**4)
+   const f=(j+t)*dt/.56;if(f>=1)continue;
+   const x=24+310*f,y=-39*f*f+Math.sin(12*f)*6;
+   const z=(.123+.34*f)*size,fade=Math.min(1,(1-f)*4);
+   sprite('flame1',x,y,z,-13*f,fade);
+   if(f>.22)sprite('flame2',x+18*f,y,z*.91,155*f,fade*Math.min(.84,(f-.22)*2))
   }
  }else if(key==='emp'){
-  const f=Math.min(1,age/.46);
-  if(f<1){sprite('empBubble',30+220*f,0,.115+.22*f,0,.85*(1-f*f));sprite(Math.floor(age*30)%2?'emp1':'emp2',35+220*f,0,.27+.23*f,0,1-f*f)}
- }else if(key==='smaw'||key==='rg6'||key==='sawgun'){
-  const f=age/(key==='smaw'?.38:key==='rg6'?.24:.34);
+  const f=age/.74;
+  if(f<1){
+   const x=27+270*Math.min(1,f*1.22),burst=Math.max(0,(f-.64)/.36);
+   const z=(.16+.12*Math.min(1,f*6)+.33*burst)*size;
+   const alpha=Math.min(1,(1-f)*5);
+   sprite('empBubble',x,0,z,0,alpha*.83);
+   sprite(Math.floor(age*17)%2?'emp1':'emp2',x,0,z*1.52,86*f,alpha)
+  }
+ }else if(key==='sawgun'){
+  const f=age/.62;
+  if(f<1)sprite('wormDroneSaw',20+329*f,0,.78*size,1440*f,Math.min(1,(1-f)*7));
+  if(age>.76)sprite('wormDroneSaw',-18,0,.78*size*Math.min(1,(age-.76)*7),age*1800)
+ }else if(key==='smaw'||key==='rg6'){
+  const f=age/(key==='smaw'?.38:.24);
   if(f<1){
    const X=38+235*f;
    if(key==='smaw'){
     for(let j=1;j<=4;j++)smoke(X-34-j*21,0,.065+.025*j,.42-j*.07);
-    sprite('flame1',X-49,0,.108);sprite('rocket',X,0,.44)
-   }else if(key==='rg6')sprite('mortar',X,47*f*f,.56,20*f);
-   else sprite('wormDroneSaw',X,0,.46,1080*f)
+    sprite('flame1',X-49,0,.108*size);sprite('rocket',X,0,.44*size)
+   }else sprite('mortar',X,47*f*f,.56*size,20*f)
   }
-  if(key!=='sawgun'&&age<.2)smoke(16,-age*100,.12+age*.79,.6-age*3)
+  if(age<.2)smoke(16,-age*100,.12+age*.79,.6-age*3)
  }else{
   const scatter=['aa12','shotgun','m1881'].includes(key),silenced=key==='gDesertEagle';
   const flash=key==='m16'?.03:Math.min(.05,dt*.43);
@@ -212,7 +276,9 @@ function fireFX(ctx,hand,theta,t,key,gx,gy,scale,s,launch,aimTheta){
   }
   if(age<.145&&!silenced)smoke(18+age*195,-age*144,.077+age*.52,.3*(1-age/.145));
   // Maintain separate projectile and ejected-case lifetimes for automatic weapons.
-  const life=travel[key]*100/s.bulletSpeed,diameter=(scatter?3.8:key==='sniper'?6:5)*s.bulletSize/100;
+  const life=Math.min(.32,travel[key]*145/s.bulletSpeed);
+  const tr=ctx.getTransform(),pixel=Math.min(21,1/Math.max(.01,Math.hypot(tr.a,tr.b)));
+  const diameter=Math.max(scatter?8:key==='sniper'?15:12,(scatter?3.6:6)*pixel)*s.bulletSize/100;
   const rounds=key==='m16'?[0,.06,.12].map(offset=>t*dt-offset):Array.from({length:Math.ceil(.32/dt)},(_,i)=>age+i*dt);
   for(const a of rounds){
    if(a<0||a>=.32)continue;
@@ -223,22 +289,22 @@ function fireFX(ctx,hand,theta,t,key,gx,gy,scale,s,launch,aimTheta){
     ctx.translate(launch[0]-hand[0],launch[1]-hand[1]);ctx.rotate(aimTheta);
     ctx.translate(length,(y-gy)*h*scale);
     for(const n of scatter?[-2,-1,0,1,2]:[0]){
-     const X=9+f*(244-Math.abs(n)*14),Y=n*f*21;
+     const X=19+f*(308-Math.abs(n)*16),Y=n*f*21;
      const r=diameter/2,L=diameter*(scatter?1.25:2.05);
-     ctx.save();ctx.translate(X,Y);ctx.rotate(n*.093);ctx.globalAlpha=Math.min(1,(1-f)*6);
+     ctx.save();ctx.translate(X,Y);ctx.rotate(n*.093);ctx.globalAlpha=Math.min(1,(1-f)*10);
      if(tracking){
       const m=ctx.getTransform(),pad=L+2;
       tracking[0]=Math.min(tracking[0],m.e-pad);tracking[1]=Math.min(tracking[1],m.f-pad);
       tracking[2]=Math.max(tracking[2],m.e+pad);tracking[3]=Math.max(tracking[3],m.f+pad)
      }else{
-      const tail=Math.min(X-1,(scatter?12:27)*.12/life);
+      const tail=Math.min(X-1,Math.max(L*1.8,(scatter?25:64)*.17/life));
       const line=ctx.createLinearGradient(-tail,0,0,0);
       line.addColorStop(0,'#ffedab00');line.addColorStop(1,'#ffe39dc9');
-      ctx.fillStyle=line;ctx.fillRect(-tail,-r*.37,tail,r*.74);
+      ctx.fillStyle=line;ctx.fillRect(-tail,-r*.48,tail,r*.96);
       ctx.beginPath();ctx.moveTo(-L/2,-r);ctx.lineTo(0,-r);
       ctx.quadraticCurveTo(L,-r*.2,L/2,0);ctx.quadraticCurveTo(L*.35,r,0,r);
-      ctx.lineTo(-L/2,r);ctx.closePath();ctx.fillStyle='#ffe2a3';ctx.fill();
-      ctx.lineWidth=Math.max(1,r*.45);ctx.strokeStyle='#362719';ctx.stroke()
+      ctx.lineTo(-L/2,r);ctx.closePath();ctx.fillStyle='#ffdc50';ctx.fill();
+      ctx.lineWidth=Math.max(1.6,r*.42);ctx.strokeStyle='#301b09';ctx.stroke();ctx.fillStyle='#fffbe3';ctx.fillRect(-L*.4,-r*.62,L*.58,r*.51)
      }
      ctx.restore()
     }
@@ -284,10 +350,12 @@ function collectionSpeech(ctx,name,amount){
  ctx.drawImage(sheet,-sheet.width/2,-76-(sheet.height-14)/2)
 }
 function renderAvatar(ctx,s){
- s=dressed(s);if(s.pose==='fire'&&!muzzles[s.weapon])s.pose='aim';
+ s=dressed(s);
+ if(['wave','punch','sleep','nap','kick','fall','down','rise'].includes(s.pose))s.weapon='';
+ if(s.pose==='slash')s.weapon='machete';if(shoots(s.pose)&&!muzzles[s.weapon])s.pose='aim';
  const p=motion(s,s.time??0),rad=Math.PI/180;
  ctx.save();ctx.translate(400,400);ctx.scale((s.flip?-1:1)*s.zoom/100,s.zoom/100);
- ctx.translate(0,p.bob);ctx.rotate(p.turn*rad);ctx.translate(0,46);
+ ctx.translate(p.shift||0,p.bob);ctx.rotate(p.turn*rad);ctx.translate(0,46);
  function upper(){ctx.translate(0,42);ctx.rotate(p.lean*rad);ctx.translate(0,-42)}
 
  // SoldierView pivots, converted from game points to 4x atlas pixels.
@@ -319,27 +387,27 @@ function renderAvatar(ctx,s){
    ctx.restore();
  }
  const spread=s.legSpread,armed=!!s.weapon;
- const shot=((s.time||0)*pulses(s.weapon))%1;
+ const shot=(Math.min(.9999999,s.time||0)*pulses(s.weapon))%1;
  const power=({flamethrower:0,sawgun:.25,emp:.45,aa12:1.3,shotgun:1.7,sniper:1.45,smaw:1.25,m61:.38,mp5:.5,uzi:.48})[s.weapon]??.8;
- const kick=s.pose==='fire'?power*Math.max(0,1-roundAge(s.weapon,shot)/Math.min(.16,intervals[s.weapon]*.88))**2:0;
- const theta=((({fire:0,standing:18,ready:18,aim:0,pickup:25,crouch:3,flight:0,roll:18,rollBack:18,gunwalk:0,gunback:0,crawl:3,retreat:3,duck:6})[s.pose]??12)+p.swing+s.angle-5*kick)*rad;
+ const kick=shoots(s.pose)?power*Math.max(0,1-roundAge(s.weapon,shot)/Math.min(.16,intervals[s.weapon]*.88))**2:0;
+ const theta=((({fire:0,lowfire:0,slash:-20,standing:18,ready:18,aim:0,pickup:25,crouch:3,flight:0,roll:18,rollBack:18,gunwalk:0,gunback:0,crawl:3,retreat:3,duck:6})[s.pose]??12)+p.swing+s.angle-1.15*kick)*rad;
 
  const dual=pistols.includes(s.weapon)&&s.grip==='dual',braced=pistols.includes(s.weapon)&&s.grip==='both';
  const one=/^(desertEagle|gDesertEagle|magnum|tec9|uzi|shield|deflector|machete)$/.test(s.weapon);
  const [ax,ay,dx,dy,gx,gy]=mounts[s.weapon]||[0,.5,0,0,.28,.64];
  const [w,h]=armed?frames[s.weapon].source:[0,0];
- const unit=({smaw:.8,m61:.8,sawgun:.9})[s.weapon]||1;
+ const unit=(({tec9:.82,uzi:.88,mp5:.94,gDesertEagle:.88,desertEagle:.94,magnum:.94,smaw:.8,m61:.8,sawgun:1})[s.weapon]||1)*s.gunSize/100;
  const shoulder=[-68,-60],other=[20,-60];
  const along=(x,y,a,d,r=0)=>[x+Math.cos(a)*d-Math.sin(a)*r,y+Math.sin(a)*d+Math.cos(a)*r];
- const handAngle=(armed?theta/rad+(one?16:20):p.frontArm)+s.armAngle;
+ const handAngle=(s.pose==='slash'?p.frontArm:armed?theta/rad+(one?16:20):p.frontArm)+s.armAngle;
  const grip=along(...shoulder,handAngle*rad,124,6);
  const desired=along(...grip,theta,dx*.35+s.weaponX-14*kick,-dy*.35+s.weaponY);
  const vx=desired[0]-shoulder[0],vy=desired[1]-shoulder[1],reach=Math.min(145,Math.max(92,Math.hypot(vx,vy)));
  const hand=along(...shoulder,Math.atan2(vy,vx),reach);
  // Once fired, a round travels along the original aim line as the barrel recoils.
- const aimTheta=theta+5*kick*rad;
+ const aimTheta=theta+1.15*kick*rad;
  let launch=hand;
- if(s.pose==='fire'&&travel[s.weapon]){
+ if(shoots(s.pose)&&travel[s.weapon]){
   const base=along(...shoulder,aimTheta+((one?16:20)+s.armAngle)*rad,124,6);
   const destination=along(...base,aimTheta,dx*.35+s.weaponX,-dy*.35+s.weaponY);
   const X=destination[0]-shoulder[0],Y=destination[1]-shoulder[1];
@@ -378,7 +446,7 @@ function renderAvatar(ctx,s){
   const farHand=along(...other,theta+0.04,125,-8);
   const farOrigin=along(...farHand,theta,(ax-gx)*w*unit,(1-ay-gy)*h*unit);
   draw(ctx,s.weapon,...farOrigin,{ax,ay:1-ay,angle:theta/rad,scale:unit});
-  if(s.pose==='fire')fireFX(ctx,farHand,theta,shot,s.weapon,gx,gy,unit,s,along(...other,aimTheta+.04,125,-8),aimTheta);
+  if(shoots(s.pose))fireFX(ctx,farHand,theta,shot,s.weapon,gx,gy,unit,s,along(...other,aimTheta+.04,125,-8),aimTheta);
   target(other,farHand)
  }else if(braced)target(other,along(...hand,theta,36,10));
  else if(armed&&!one)target(other,support);
@@ -394,7 +462,7 @@ function renderAvatar(ctx,s){
    torso(s.bodyType);torso(s.shirt);draw(ctx,s.belt,4,52);torso(s.vest);
  }
  const hx=0,hy=-108+s.headY+p.h-p.body;
- ctx.save();ctx.translate(hx,hy);
+ ctx.save();ctx.translate(hx,hy);ctx.rotate((p.nod||0)*rad);
  if(s.head){
    collectionSpeech(ctx,s.head,p.open);
  }
@@ -405,7 +473,10 @@ function renderAvatar(ctx,s){
    if(back)draw(ctx,s.hatBack,-180+back[0],-128+back[1],{ax:0,ay:0});
    part(s.hairBack,-30,-26,s.hairColor);
    part(s.face,-28,-24,s.skin);
-   part(s.eye,25,3,null,true);part(s.eye,-7,3);
+   if(p.sleep&&!tracking){
+    ctx.save();ctx.strokeStyle='#211c19';ctx.lineWidth=6;ctx.lineCap='round';
+    for(const x of [7,75]){ctx.beginPath();ctx.moveTo(x-18,37);ctx.quadraticCurveTo(x,48,x+18,37);ctx.stroke()}ctx.restore()
+   }else{part(s.eye,25,3,null,true);part(s.eye,-7,3)}
    part(s.brow,27,-(p.lift||0),s.hairColor,true);part(s.brow,-9,-(p.lift||0)*.7,s.hairColor);
    part(s.burn,-25,-1,s.hairColor);
    part(s.beard,-24,4,s.hairColor);if(p.open&&!['mouth27','mouth28','mouth23','mouth14','mouth15','mouth16'].includes(s.mouth)){
@@ -420,12 +491,16 @@ function renderAvatar(ctx,s){
    part(s.hat,-45,-32);
  }
  ctx.restore();
+ if(['flinch','fall'].includes(s.pose)){
+  const age=(s.time||0)*loops[s.pose]-(s.pose==='fall'?.085:.038);
+  if(age>=0&&age<.13){ctx.save();ctx.globalAlpha=1-age/.13;draw(ctx,'hitmark',80,-25,{scale:.65+age*3});ctx.restore()}
+ }
  if(armed){
    draw(ctx,s.weapon,...origin,{ax,ay:1-ay,angle:theta/rad,scale:unit});
-   if(s.pose==='fire')fireFX(ctx,hand,theta,shot,s.weapon,gx,gy,unit,s,launch,aimTheta);
+   if(shoots(s.pose))fireFX(ctx,hand,theta,shot,s.weapon,gx,gy,unit,s,launch,aimTheta);
 
    target(shoulder,hand);
- }else arm(...shoulder,handAngle);
+ }else arm(...shoulder,handAngle,p.extension||1);
  ctx.restore();
 }
 function drawTo(canvas,size,bg){
@@ -443,7 +518,7 @@ function measureFire(s,g){
  if(fireKey!==key){
   const b=[Infinity,Infinity,-Infinity,-Infinity];
   tracking=b;
-  try{for(let i=0;i<48;i++)renderAvatar(g,{...s,time:i/(48*pulses(s.weapon)),zoom:100})}finally{tracking=null}
+  try{for(let i=0;i<48;i++)renderAvatar(g,{...s,time:i/(48*(shoots(s.pose)?pulses(s.weapon):1)),zoom:100})}finally{tracking=null}
   fireBox=b;fireKey=key
  }
  return fireBox
@@ -454,13 +529,13 @@ function preview(){
  const ratio=Math.min(2,1500/Math.max(width,height));
  if(c.width!==Math.round(width*ratio)||c.height!==Math.round(height*ratio)){c.width=Math.round(width*ratio);c.height=Math.round(height*ratio)}
  g.resetTransform();g.clearRect(0,0,c.width,c.height);
- if(state.pose==='fire'&&muzzles[state.weapon]){
+ if((shoots(state.pose)&&muzzles[state.weapon])||Object.hasOwn(extra,state.pose)||state.weapon&&state.gunSize!==100){
  const b=measureFire(state,g),k=.94*Math.min(c.width/(b[2]-b[0]),c.height/(b[3]-b[1]))*state.zoom/100;
  g.translate(c.width/2,c.height/2);g.scale(k,k);g.translate(-(b[0]+b[2])/2,-(b[1]+b[3])/2);
  }else{
  const rolling=state.pose.startsWith('roll');
- const scale=(rolling?Math.min(c.width,c.height)/(940):Math.min(c.height/(state.pose==='pickup'?900:state.pose==='flight'?960:state.pose==='fire'?770:660),c.width/(state.pose==='fire'?1230:880)))*state.zoom/100;
- g.translate(c.width*(rolling?.5:state.pose==='fire'?(state.flip?.71:.29):(state.flip?.57:.43)),c.height*(rolling?.5:state.pose==='pickup'?.4:state.pose==='flight'?.39:.53));g.scale(scale,scale);g.translate(-400,-400);
+ const scale=(rolling?Math.min(c.width,c.height)/(940):Math.min(c.height/(state.pose==='pickup'?900:state.pose==='flight'?960:shoots(state.pose)?770:660),c.width/(shoots(state.pose)?1230:880)))*state.zoom/100;
+ g.translate(c.width*(rolling?.5:shoots(state.pose)?(state.flip?.71:.29):(state.flip?.57:.43)),c.height*(rolling?.5:state.pose==='pickup'?.4:state.pose==='flight'?.39:.53));g.scale(scale,scale);g.translate(-400,-400);
  }
  renderAvatar(g,{...state,time:phase,zoom:100});
  $('scrub').value=Math.round(phase*1000);$('play').textContent=playing?'Ⅱ':'▶';
@@ -472,7 +547,10 @@ function render(){
   previewFrame=0;
   if(!document.body.classList.contains('open'))return;
   const duration=durationFor(state);
-  if(duration&&playing&&lastTime)phase=(phase+Math.min(100,now-lastTime)*rate/(duration*1000))%1;
+  if(duration&&playing&&lastTime){
+   phase+=Math.min(100,now-lastTime)*rate/(duration*1000);
+   if(phase>=1){if(repeat)phase%=1;else{phase=1;playing=false}}
+  }
   lastTime=now;preview();if(playing&&duration)render()
  })
 }
@@ -550,21 +628,31 @@ function buildOptions(preserve){
    colorSection('Boots','boots',shades);colorSection('Gloves','gloves',shades);
    const clear=el('button','swatch clearGlove');clear.id='clearGlove';clear.title='Transparent gloves';clear.setAttribute('aria-label',clear.title);clear.onclick=()=>change({glove:false});panel.lastElementChild.querySelector('.color-group').prepend(clear);
  }else if(tab==='pose'){
-  let sec=section('Pose','pose'),grid=el('div','pose-grid');sec.append(grid);
-  for(let [k,v] of Object.entries(poses)){let b=el('button','',v);b.dataset.key='pose';b.dataset.value=k;b.onclick=()=>{if(k==='fire'&&!muzzles[state.weapon]){setTab('gear');notify('Choose a gun, then select Fire.');return}change({pose:k,...(['gunwalk','gunback'].includes(k)&&!state.weapon?{weapon:'ak47'}:{})})};grid.append(b)}
-
+  const groups={
+   'Poses':['standing','ready','aim','crouch','idle','talk','wave'],
+   'Combat':['fire','lowfire','punch','slash','kick','flinch','fall','down','rise'],
+   'Movement':['walk','reverse','run','runBack','gunwalk','gunback','jump','flight','roll','rollBack'],
+   'Low movement & rest':['duck','crawl','retreat','pickup','nap','sleep']
+  };
+  for(const [title,keys] of Object.entries(groups)){
+   const sec=section(title),grid=el('div','pose-grid');sec.append(grid);
+   for(const k of keys){const v=poses[k];let b=el('button','',v);b.dataset.key='pose';b.dataset.value=k;b.onclick=()=>{if(shoots(k)&&!muzzles[state.weapon]){setTab('gear');notify('Choose a gun, then select Fire.');return}change({pose:k,...(['gunwalk','gunback'].includes(k)&&!state.weapon?{weapon:'ak47'}:{})})};grid.append(b)}
+  }
  }
  if(tab==='gear'){
-  tileSection('Equipment','weapon',Object.keys(weaponNames).filter(k=>frames[k]),{none:true,patch:v=>({weapon:v,...(state.pose==='fire'&&!muzzles[v]?{pose:'aim'}:{})})});
+  tileSection('Equipment','weapon',Object.keys(weaponNames).filter(k=>frames[k]),{none:true,patch:v=>({weapon:v,...(shoots(state.pose)&&!muzzles[v]?{pose:'aim'}:{})})});
   const grip=section('Sidearm grip');grip.id='grip';const group=el('div','pose-grid');grip.append(group);
   for(const [v,label] of [['single','One hand'],['both','Two hands'],['dual','Dual wield']]){
    let b=el('button','',label);b.dataset.key='grip';b.dataset.value=v;b.onclick=()=>change({grip:v});group.append(b)
   }
  }
  if(tab==='adjust'){
-  let angle=section('Adjust pose');const reset=el('button','','Reset adjustments');reset.id='resetPose';reset.onclick=()=>change({bulletSize:100,bulletSpeed:100,angle:0,armAngle:0,legSpread:0,headY:0,weaponX:0,weaponY:0},{rebuild:true,message:'Adjustments reset'}); angle.append(reset);
+  let angle=section('Adjust pose');const reset=el('button','','Reset adjustments');reset.id='resetPose';reset.onclick=()=>change({gunSize:100,fxSize:100,cadence:100,bulletSize:100,bulletSpeed:100,angle:0,armAngle:0,legSpread:0,headY:0,weaponX:0,weaponY:0},{rebuild:true,message:'Adjustments reset'}); angle.append(reset);
   rangeControl(angle,'Aim angle','angle',-70,70,'°');rangeControl(angle,'Arm rotation','armAngle',-35,35,'°');rangeControl(angle,'Leg spread','legSpread',-25,60);rangeControl(angle,'Head height','headY',-40,40);rangeControl(angle,'Weapon offset X','weaponX',-90,90);rangeControl(angle,'Weapon offset Y','weaponY',-90,90);
-  const ammo=section('Bullets & pellets');
+  rangeControl(angle,'Weapon size','gunSize',60,145,'%');
+  const ammo=section('Firing effects');
+  rangeControl(ammo,'Fire rate','cadence',50,200,'%');
+  rangeControl(ammo,'Special effect size','fxSize',50,180,'%');
   rangeControl(ammo,'Bullet size','bulletSize',50,200,'%');
   rangeControl(ammo,'Bullet speed','bulletSpeed',50,250,'%');
  }
@@ -616,7 +704,9 @@ function nativePNG(){
  const key=JSON.stringify({...state,time:phase,zoom:100,bg:''});if(lastPicture&&lastKey===key)return lastPicture;
  const c=scratch||(scratch=makeCanvas(1600,1600)),g=c.getContext('2d',{willReadFrequently:true});
  g.resetTransform();g.clearRect(0,0,1600,1600);
- g.translate(400,400);renderAvatar(g,{...state,time:phase,zoom:100});
+ const box=[Infinity,Infinity,-Infinity,-Infinity];tracking=box;
+ try{renderAvatar(g,{...state,time:phase,zoom:100})}finally{tracking=null}
+ g.translate(Math.round(800-(box[0]+box[2])/2),Math.round(800-(box[1]+box[3])/2));renderAvatar(g,{...state,time:phase,zoom:100});
  const pixels=new Uint32Array(g.getImageData(0,0,1600,1600).data.buffer);
  let left=1600,top=1600,right=-1,bottom=-1;
  for(let y=0;y<1600;y++)for(let x=0;x<1600;x++){
@@ -775,6 +865,13 @@ body .timeline select{padding:3px 7px}
 body #sound[aria-pressed=true]{color:white}
 body .top,body .footer,body .editor-top{border-color:#90adf5}
 @media(max-width:900px){body .editor-top .tabbar{grid-template-columns:repeat(3,minmax(0,1fr))}body .editor-top .tabbar button{min-height:27px;padding:3px;font-size:12px}}
+
+body .timeline{gap:4px;display:grid;grid-template-columns:32px 26px minmax(42px,1fr) 26px 74px 52px}
+body .timeline .stepFrame{font-size:20px;line-height:1;padding:0}
+body .timeline #repeat{background-image:var(--b03_mid);padding:0 3px;font-size:12px}
+body .timeline #scrub{width:100%}body .timeline #play{width:100%}
+body .timeline #speed{min-width:0;width:100%;padding:0 3px}
+@media(max-width:720px){body .timeline{grid-template-columns:27px 21px minmax(32px,1fr) 21px 59px 42px;gap:2px;padding:3px}body .timeline #speed{font-size:11px}}
 `;
  document.head.append(style);
  const gate=el('div');gate.id='gate';gate.innerHTML='<small>FANTOMX</small><h1>Avatar Studio</h1><canvas id="lineup" width="1080" height="552"></canvas><button id="enter" disabled>Loading artwork…</button>';
@@ -945,7 +1042,15 @@ function toolsUI(){
  bar.innerHTML='<button id="play" aria-label="Pause or resume">Ⅱ</button><input id="scrub" type="range" min="0" max="1000" aria-label="Animation frame"><select id="speed" aria-label="Playback speed"><option value=".5">0.5×</option><option selected value="1">1×</option><option value="1.5">1.5×</option><option value="2">2×</option></select>';
  $('stage').append(bar);
  $('speed').replaceChildren(...[.1,.125,.2,.25,.33,.4,.5,.6,.7,.75,.8,.9,1,1.1,1.2,1.25,1.4,1.5,1.75,2,2.25,2.5,3,3.5,4].map(x=>new Option(x+'×',x)));$('speed').value='1';
- $('play').onclick=()=>{playing=!playing;lastTime=0;render()};
+ const once=el('button','','Loop');once.id='repeat';once.title='Playback mode';
+ once.onclick=()=>{repeat=!repeat;once.textContent=repeat?'Loop':'Once';once.setAttribute('aria-pressed',String(repeat))};
+ bar.append(once);
+ for(const [sign,label] of [[-1,'‹'],[1,'›']]){
+  const key=el('button','stepFrame',label);key.title=sign<0?'Previous frame':'Next frame';key.setAttribute('aria-label',key.title);
+  key.onclick=()=>{playing=false;lastTime=0;phase=Math.max(0,Math.min(1,phase+sign/Math.max(3,Math.round(30*(durationFor(state)||1)/rate))));render()};
+  $('scrub')[sign<0?'before':'after'](key)
+ }
+ $('play').onclick=()=>{if(phase>=1)phase=0;playing=!playing;lastTime=0;render()};
  $('scrub').oninput=e=>{playing=false;phase=e.target.value/1000;render()};
  $('speed').onchange=e=>rate=+e.target.value;
  new ResizeObserver(render).observe($('stage'));
@@ -973,7 +1078,7 @@ async function movie(mode){
  const gif=mode==='gif',alpha=mode==='alpha',mov=mode==='mov';
  if(busy)return;
  const pose=$('motion').value,s={...state,pose,zoom:100};
- if(pose==='fire'&&!muzzles[s.weapon]){$('info').textContent='Select a gun under Gear before exporting Fire.';return}
+ if(shoots(pose)&&!muzzles[s.weapon]){$('info').textContent='Select a gun under Gear before exporting Fire.';return}
  if(['gunwalk','gunback'].includes(pose)&&!s.weapon)s.weapon='ak47';
  const n=+$('side').value,fps=gif?20:30,cycle=Math.max(3,Math.round((durationFor(s)||1)*fps/rate)),count=cycle*+$('cycles').value;
  

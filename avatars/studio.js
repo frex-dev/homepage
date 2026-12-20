@@ -4,7 +4,7 @@ const $=id=>document.getElementById(id);
 const clone=o=>JSON.parse(JSON.stringify(o));
 const BASE=800;
 const STORAGE='fantomx-custom-presets-v2';
-const DEFAULT={model:'',boots:'#646464',gloves:'#323232',head:'',face:'faceType1',hair:'',hairBack:'',hat:'hat10',hatBack:'hatBack4',burn:'',eye:'eye6',brow:'brow4',mouth:'mouth1',mustache:'',beard:'',glasses:'',skin:'#d7c8b4',hairColor:'#333333',body:'',bodyType:'bodyType1',shirt:'shirt1',vest:'vest2',belt:'',arm:'',armType:'armType1',sleeve:'sleeve1',glove:true,leg:'',legType:'legType1',pant:'pant9',shoe:true,pose:'standing',weapon:'',angle:0,flip:false,zoom:100,bg:'transparent',headY:0,armAngle:0,legSpread:0,weaponX:0,weaponY:0,grip:'single'};
+const DEFAULT={bulletSize:100,bulletSpeed:100,model:'',boots:'#646464',gloves:'#323232',head:'',face:'faceType1',hair:'',hairBack:'',hat:'hat10',hatBack:'hatBack4',burn:'',eye:'eye6',brow:'brow4',mouth:'mouth1',mustache:'',beard:'',glasses:'',skin:'#d7c8b4',hairColor:'#333333',body:'',bodyType:'bodyType1',shirt:'shirt1',vest:'vest2',belt:'',arm:'',armType:'armType1',sleeve:'sleeve1',glove:true,leg:'',legType:'legType1',pant:'pant9',shoe:true,pose:'standing',weapon:'',angle:0,flip:false,zoom:100,bg:'transparent',headY:0,armAngle:0,legSpread:0,weaponX:0,weaponY:0,grip:'single'};
 const roster=['NOOBIE','Gunther','Viktor','Rutger','Hondo','Kane','Carlos','Sarge','Sonya','Vargho','Tex','Mecha-Doodle','Kringle','Roy Rage','Bob Zombie','Crash Cart Joe','A.C.E.','Shastar','Dipin Baldeep','Yowie','Vasuki','Reaper'];
 const shades=['#000000','#191919','#323232','#646464','#ffffff','#675041','#56643c','#324b70'];
 const pistols=['desertEagle','gDesertEagle','uzi','tec9','magnum'];
@@ -93,7 +93,7 @@ function sanitize(raw){
   else if(k==='pose'){if(Object.hasOwn(poses,raw[k]))s[k]=raw[k];}
   else if(k==='bg'){if(['transparent','dark','light'].includes(raw[k]))s[k]=raw[k];}
   else if(typeof s[k]==='boolean'){if(typeof raw[k]==='boolean')s[k]=raw[k];}
-  else if(typeof s[k]==='number'){let ranges={zoom:[70,145],angle:[-70,70],headY:[-40,40],armAngle:[-35,35],legSpread:[-25,60],weaponX:[-90,90],weaponY:[-90,90]};let r=ranges[k]||[-100,100];s[k]=bounded(raw[k],r[0],r[1],s[k]);}
+  else if(typeof s[k]==='number'){let ranges={bulletSize:[50,200],bulletSpeed:[50,250],zoom:[70,145],angle:[-70,70],headY:[-40,40],armAngle:[-35,35],legSpread:[-25,60],weaponX:[-90,90],weaponY:[-90,90]};let r=ranges[k]||[-100,100];s[k]=bounded(raw[k],r[0],r[1],s[k]);}
   else if(typeof raw[k]==='string'&&(raw[k]===''||Object.hasOwn(frames,raw[k])))s[k]=raw[k];
  }
  if(!Object.hasOwn(raw,'model')&&raw.head&&raw.body){let i=Number(raw.body.slice(4))-1;if(roster[i]&&raw.head==='head'+(i||1))s.model=roster[i]}
@@ -174,7 +174,9 @@ function roundAge(key,t){
  const a=t*intervals[key];
  return key==='m16'?a-.06*Math.min(2,Math.floor((a+1e-8)/.06)):a
 }
-function fireFX(ctx,hand,theta,t,key,gx,gy,scale){
+// Travel times across the visible shot, in seconds at normal preview speed.
+const travel={sniper:.092,hunting:.104,m16:.11,tavor:.116,xm8:.115,ak47:.12,m61:.117,magnum:.128,desertEagle:.14,gDesertEagle:.14,mp5:.143,uzi:.15,tec9:.146,aa12:.155,shotgun:.16,m1881:.16};
+function fireFX(ctx,hand,theta,t,key,gx,gy,scale,s,launch,aimTheta){
  const [x,y]=muzzles[key],[w,h]=frames[key].source,dt=intervals[key],age=Math.max(0,roundAge(key,t));
  const length=(x-gx)*w*scale;
  ctx.save();ctx.translate(...hand);ctx.rotate(theta);ctx.translate(length,(y-gy)*h*scale);
@@ -210,20 +212,37 @@ function fireFX(ctx,hand,theta,t,key,gx,gy,scale){
   }
   if(age<.145&&!silenced)smoke(18+age*195,-age*144,.077+age*.52,.3*(1-age/.145));
   // Maintain separate projectile and ejected-case lifetimes for automatic weapons.
+  const life=travel[key]*100/s.bulletSpeed,diameter=(scatter?3.8:key==='sniper'?6:5)*s.bulletSize/100;
   const rounds=key==='m16'?[0,.06,.12].map(offset=>t*dt-offset):Array.from({length:Math.ceil(.32/dt)},(_,i)=>age+i*dt);
   for(const a of rounds){
    if(a<0||a>=.32)continue;
-   const f=a/(key==='sniper'?.07:scatter?.135:.108);
+   const f=a/life;
    if(f<1){
-    for(let n of scatter?[-2,-1,0,1,2]:[0]){
-     const X=13+f*(244-Math.abs(n)*16),Y=n*f*23;
-     ctx.save();ctx.translate(X,Y);ctx.rotate(n*.098);ctx.globalAlpha=1-f**5;
-     if(!tracking){
-      const line=ctx.createLinearGradient(-56,0,0,0);line.addColorStop(0,'#fff6b600');line.addColorStop(1,'#ffefae');
-      ctx.fillStyle=line;ctx.fillRect(-56,-1,56,2)
+    ctx.save();
+    ctx.translate(-length,-(y-gy)*h*scale);ctx.rotate(-theta);
+    ctx.translate(launch[0]-hand[0],launch[1]-hand[1]);ctx.rotate(aimTheta);
+    ctx.translate(length,(y-gy)*h*scale);
+    for(const n of scatter?[-2,-1,0,1,2]:[0]){
+     const X=9+f*(244-Math.abs(n)*14),Y=n*f*21;
+     const r=diameter/2,L=diameter*(scatter?1.25:2.05);
+     ctx.save();ctx.translate(X,Y);ctx.rotate(n*.093);ctx.globalAlpha=Math.min(1,(1-f)*6);
+     if(tracking){
+      const m=ctx.getTransform(),pad=L+2;
+      tracking[0]=Math.min(tracking[0],m.e-pad);tracking[1]=Math.min(tracking[1],m.f-pad);
+      tracking[2]=Math.max(tracking[2],m.e+pad);tracking[3]=Math.max(tracking[3],m.f+pad)
+     }else{
+      const tail=Math.min(X-1,(scatter?12:27)*.12/life);
+      const line=ctx.createLinearGradient(-tail,0,0,0);
+      line.addColorStop(0,'#ffedab00');line.addColorStop(1,'#ffe39dc9');
+      ctx.fillStyle=line;ctx.fillRect(-tail,-r*.37,tail,r*.74);
+      ctx.beginPath();ctx.moveTo(-L/2,-r);ctx.lineTo(0,-r);
+      ctx.quadraticCurveTo(L,-r*.2,L/2,0);ctx.quadraticCurveTo(L*.35,r,0,r);
+      ctx.lineTo(-L/2,r);ctx.closePath();ctx.fillStyle='#ffe2a3';ctx.fill();
+      ctx.lineWidth=Math.max(1,r*.45);ctx.strokeStyle='#362719';ctx.stroke()
      }
-     draw(ctx,'mortar',0,0,{scale:scatter?.12:.19});ctx.restore()
+     ctx.restore()
     }
+    ctx.restore()
    }
    if(a<.32&&!['magnum','m1881'].includes(key)){
     sprite('shell',-length+41-374*a,-10-768*a+2580*a*a,scatter?.39:.28,-65+1280*a,Math.min(1,(.32-a)*30))
@@ -317,6 +336,15 @@ function renderAvatar(ctx,s){
  const desired=along(...grip,theta,dx*.35+s.weaponX-14*kick,-dy*.35+s.weaponY);
  const vx=desired[0]-shoulder[0],vy=desired[1]-shoulder[1],reach=Math.min(145,Math.max(92,Math.hypot(vx,vy)));
  const hand=along(...shoulder,Math.atan2(vy,vx),reach);
+ // Once fired, a round travels along the original aim line as the barrel recoils.
+ const aimTheta=theta+5*kick*rad;
+ let launch=hand;
+ if(s.pose==='fire'&&travel[s.weapon]){
+  const base=along(...shoulder,aimTheta+((one?16:20)+s.armAngle)*rad,124,6);
+  const destination=along(...base,aimTheta,dx*.35+s.weaponX,-dy*.35+s.weaponY);
+  const X=destination[0]-shoulder[0],Y=destination[1]-shoulder[1];
+  launch=along(...shoulder,Math.atan2(Y,X),Math.min(145,Math.max(92,Math.hypot(X,Y))))
+ }
  const origin=along(...hand,theta,(ax-gx)*w*unit,(1-ay-gy)*h*unit);
  const barrel={ak47:[.55,.49],mp5:[.56,.43],m16:[.58,.54],sniper:[.50,.49],hunting:[.47,.48],shotgun:[.50,.46],m1881:[.49,.45],xm8:[.56,.5],tavor:[.54,.48],smaw:[.64,.51],aa12:[.51,.50],flamethrower:[.47,.5],emp:[.54,.58],m61:[.50,.5],sawgun:[.46,.53],rg6:[.49,.5]};
  const [fx,fy]=barrel[s.weapon]||[.52,.52];
@@ -350,7 +378,7 @@ function renderAvatar(ctx,s){
   const farHand=along(...other,theta+0.04,125,-8);
   const farOrigin=along(...farHand,theta,(ax-gx)*w*unit,(1-ay-gy)*h*unit);
   draw(ctx,s.weapon,...farOrigin,{ax,ay:1-ay,angle:theta/rad,scale:unit});
-  if(s.pose==='fire')fireFX(ctx,farHand,theta,shot,s.weapon,gx,gy,unit);
+  if(s.pose==='fire')fireFX(ctx,farHand,theta,shot,s.weapon,gx,gy,unit,s,along(...other,aimTheta+.04,125,-8),aimTheta);
   target(other,farHand)
  }else if(braced)target(other,along(...hand,theta,36,10));
  else if(armed&&!one)target(other,support);
@@ -394,7 +422,7 @@ function renderAvatar(ctx,s){
  ctx.restore();
  if(armed){
    draw(ctx,s.weapon,...origin,{ax,ay:1-ay,angle:theta/rad,scale:unit});
-   if(s.pose==='fire')fireFX(ctx,hand,theta,shot,s.weapon,gx,gy,unit);
+   if(s.pose==='fire')fireFX(ctx,hand,theta,shot,s.weapon,gx,gy,unit,s,launch,aimTheta);
 
    target(shoulder,hand);
  }else arm(...shoulder,handAngle);
@@ -534,8 +562,11 @@ function buildOptions(preserve){
   }
  }
  if(tab==='adjust'){
-  let angle=section('Adjust pose');const reset=el('button','','Reset adjustments');reset.id='resetPose';reset.onclick=()=>change({angle:0,armAngle:0,legSpread:0,headY:0,weaponX:0,weaponY:0},{rebuild:true,message:'Adjustments reset'}); angle.append(reset);
+  let angle=section('Adjust pose');const reset=el('button','','Reset adjustments');reset.id='resetPose';reset.onclick=()=>change({bulletSize:100,bulletSpeed:100,angle:0,armAngle:0,legSpread:0,headY:0,weaponX:0,weaponY:0},{rebuild:true,message:'Adjustments reset'}); angle.append(reset);
   rangeControl(angle,'Aim angle','angle',-70,70,'°');rangeControl(angle,'Arm rotation','armAngle',-35,35,'°');rangeControl(angle,'Leg spread','legSpread',-25,60);rangeControl(angle,'Head height','headY',-40,40);rangeControl(angle,'Weapon offset X','weaponX',-90,90);rangeControl(angle,'Weapon offset Y','weaponY',-90,90);
+  const ammo=section('Bullets & pellets');
+  rangeControl(ammo,'Bullet size','bulletSize',50,200,'%');
+  rangeControl(ammo,'Bullet speed','bulletSpeed',50,250,'%');
  }
  const jump=$('jump');jump.replaceChildren(new Option('Jump to',''));jump.hidden=panel.children.length<2;
  [...panel.children].forEach((row,i)=>jump.add(new Option(row.querySelector('h3').textContent,String(i))));
@@ -695,6 +726,55 @@ body:not(.open) .workspace,body:not(.open) .top{visibility:hidden}
 @media(max-width:760px){.tabbar{grid-template-columns:repeat(3,1fr)}.tabbar button{min-height:27px}.workspace{grid-template-columns:42fr 58fr}.top-actions{gap:3px}.top-actions button{padding:3px 5px}.gallery,.slots{grid-template-columns:repeat(3,1fr)}}
 @media(max-height:480px){.section-head{padding:6px 0}.footer,.editor-top,.stage-bottom,.timeline{padding:4px 6px}.preset-actions button{min-height:27px}.slot canvas,.gallery canvas{height:68px}.top{padding-bottom:4px}}
 @media(max-width:560px){.brand span:last-child{display:none}.exportbar{grid-template-columns:1fr 1fr}.exportbar label{grid-column:1/-1}.zoom{max-width:100%}}
+ :root{--gold:#e0ffff;--gap:clamp(5px,1.3vmin,12px)}
+ body{background:radial-gradient(ellipse at 44% 0,#466094,#213968 55%,#0e2146);font-family:"Arial Rounded MT Bold",Arial,sans-serif}
+ .workspace{grid-template-columns:43fr 57fr}
+ .stage,.editor,dialog{background:linear-gradient(#8fa5e1,#627ec2 10%,#506eb3 88%,#395493);border:2px solid #aebff8;box-shadow:inset 0 2px 4px #fff6,0 3px 0 #12244b;border-radius:12px}
+ .stage.checker{background:radial-gradient(ellipse at 50% 42%,#abc4fc,#6283ca 68%,#435fa4)}
+ .stage.checker:before{background:none}
+ .editor-top,.footer{background:#1c347466}
+ .editor-top .tabbar{grid-template-columns:1.19fr .85fr 1fr .87fr 1.07fr 1fr;gap:2px}
+ body button:not(.swatch),body .editor-top .tabbar button,body .top-actions button,body .pose-grid button,body .buttons button,body #enter,body #gate #enter,body #movie,body #save,body #commit,body #createMovie,body #useSlot,body .stage-top button,body .timeline button,body select{
+  background:var(--b03_mid) center/100% 100% no-repeat;border:0;border-radius:0;color:white;text-shadow:0 2px 2px #263d7e;font-weight:900;box-shadow:none
+ }
+ body #gate #enter,body #movie,body #download,body #createMovie,body #resetPose{background-image:var(--b03_sml)}
+ body .top-actions :is(#undo,#redo,#sound,#full),body .stage-top button,body .timeline button{background-image:var(--b03_sml_box)}
+ body #gate #enter{height:clamp(48px,10vmin,76px);letter-spacing:.02em;text-transform:uppercase}
+ body .editor-top .tabbar button{padding:0;font-size:clamp(10px,1.44vw,16px)}
+ body .pose-grid button{background-image:var(--b03_sml);font-size:clamp(11px,1.55vw,16px)}
+ body .editor-top .tabbar button.active,body .pose-grid button.active,body .stage-top button.active{color:var(--gold);filter:saturate(1.45) brightness(1.09);text-shadow:0 2px #334b82}
+ body .editor-top .tabbar button.active:after{content:'';height:2px;background:var(--gold);display:block;margin:1px 15% -3px}
+ body button.tile:not(.swatch),body button.slot:not(.swatch){background:var(--b03_square) center/100% 100% no-repeat;border:0}
+ body .tile.active:not(.swatch){background-image:var(--b03_square);outline:2px solid #e1ffff;outline-offset:-3px}
+ body .tile.active:after{background:var(--check) center/contain no-repeat;content:''}
+ body .slot small,body .slot strong,.selection-text,#status{color:white;text-shadow:0 1px 2px #213765}
+ body select{padding:0 8px;color:white}option{color:#fff;background:#2b467e}
+ .slot:has(strong){opacity:.83}.slot span{font-weight:800}
+ .section-head{background:#415f9d;border-radius:5px;padding:4px 8px;text-shadow:0 1px 1px #254172}
+ .section h3{text-transform:uppercase;font-weight:900}.section{margin-bottom:9px}
+ .swatch{border:2px solid #cfdbff;border-radius:7px}.clearGlove{background:repeating-conic-gradient(white 0 25%,#9da7c3 0 50%) 0/14px 14px}
+ #resetPose{width:min(210px,100%);margin:4px 0}
+ .timeline,.stage-bottom{background:#203d79a8}.timeline select{min-width:80px}
+ #rotate{background:radial-gradient(#597bd0,#19305e)!important}
+ @media(orientation:portrait){body.open .workspace,body.open .top{visibility:hidden}body.open #rotate{display:grid!important}#retryFull{min-width:160px}}
+ @media(max-width:720px){.editor-top .tabbar{grid-template-columns:repeat(3,1fr);gap:1px}body .editor-top .tabbar button{min-height:28px;font-size:12px}.row-control{grid-template-columns:100px 1fr 35px;gap:4px}}
+
+
+body .editor-top .tabbar button,body .pose-grid button,body button.tile,body button.slot{white-space:normal;height:auto;line-height:1.25;padding:5px 4px}
+body .tile.active:after{position:absolute;right:5px;top:5px;width:17px;height:17px;filter:drop-shadow(0 1px 2px #132b55)}
+body .tile span,body .slot span{color:white;text-shadow:0 1px 2px #102650;line-height:1.3}
+body .pose-grid button.active,body .stage-top button.active{outline:2px solid #dfffff;outline-offset:-3px;border-radius:6px}
+body .stage.dark{background:#101928}body .stage.light{background:#e6efff}
+body #gate{background:radial-gradient(ellipse at center,#5278bc,#152e59 75%)}
+body .emblem{background:#24437c;color:white;border-color:#95b4ff}
+body #slotName{background:#243e71;color:#fff}
+body .section-head{margin-bottom:4px}
+body .row-control output{color:white}
+body input{accent-color:#cbeaff}
+body .timeline select{padding:3px 7px}
+body #sound[aria-pressed=true]{color:white}
+body .top,body .footer,body .editor-top{border-color:#90adf5}
+@media(max-width:900px){body .editor-top .tabbar{grid-template-columns:repeat(3,minmax(0,1fr))}body .editor-top .tabbar button{min-height:27px;padding:3px;font-size:12px}}
 `;
  document.head.append(style);
  const gate=el('div');gate.id='gate';gate.innerHTML='<small>FANTOMX</small><h1>Avatar Studio</h1><canvas id="lineup" width="1080" height="552"></canvas><button id="enter" disabled>Loading artwork…</button>';
@@ -724,7 +804,7 @@ body:not(.open) .workspace,body:not(.open) .top{visibility:hidden}
  jump.onchange=()=>{const panel=$('options'),row=panel.children[Number(jump.value)];if(row)panel.scrollBy({top:row.getBoundingClientRect().top-panel.getBoundingClientRect().top,behavior:'smooth'});jump.value=''};
 }
 function installStudio(){
- for(const name of ['b03_big','b03_sq','b03_box','b03_sml_box','selection','b03_sml','b03_top','b03_bot','b03_mid','b03_square','check','edit','reload','cog','vid'])document.documentElement.style.setProperty('--'+name,'url('+getSprite(name).toDataURL()+')');
+ for(const name of ['b03_big','b03_sq','b03_box','b03_sml_box','b03_sml','b03_top','b03_bot','b03_mid','b03_square','check','edit','reload','cog','vid'])document.documentElement.style.setProperty('--'+name,'url('+getSprite(name).toDataURL()+')');
  polish();toolsUI();document.documentElement.style.setProperty('--square','url('+getSprite('b03_square').toDataURL()+')');
  document.documentElement.style.setProperty('--plate','url('+getSprite('b03_mid').toDataURL()+')');
  $('resolution').prepend(new Option('Original','0'));$('resolution').value='0';

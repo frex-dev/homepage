@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#111a21">
+<title>Avatar Studio · FantomX</title>
+<link rel="stylesheet" href="./studio.css">
+<script defer src="./studio.js"></script>
+</head>
+<body>
+<header class="top">
+  <a class="brand" href="/" aria-label="FantomX home"><span class="mark">F<span>X</span></span><span>FantomX <span class="brand-sub">/ Avatar Studio</span></span></a>
+  <div class="top-actions">
+    <button class="quiet" id="undo" title="Undo (Ctrl+Z)" aria-label="Undo">↶</button>
+    <button class="quiet" id="redo" title="Redo (Ctrl+Shift+Z)" aria-label="Redo">↷</button>
+    <button class="quiet" id="random">⤨ <span>Randomize</span></button>
+    <button class="quiet" id="reset">Reset</button>
+  </div>
+</header>
+<main class="workspace">
+  <section class="preview" aria-label="Avatar preview">
+    <div class="preview-heading"><div><h1>Avatar Studio</h1><p>Build your look. Choose a pose. Export.</p></div><div class="live"><i></i> Live preview</div></div>
+    <div id="stage" class="stage checker">
+      <canvas id="preview" width="900" height="900" aria-label="Rendered avatar"></canvas>
+      <div class="stage-top"><div class="seg" role="group" aria-label="Background"><button data-bg="transparent" class="active" title="Transparent background">▧</button><button data-bg="dark" title="Dark background">●</button><button data-bg="light" title="Light background">○</button></div><button id="flip" class="iconbtn" title="Flip avatar horizontally" aria-label="Flip avatar">⇄</button></div>
+      <div class="stage-bottom"><span id="poseLabel">Standing</span><label class="zoom"><span>Zoom</span><input id="zoom" type="range" min="70" max="145" value="100"><span id="zoomValue">100%</span></label></div>
+      <div class="loader" id="loader">Loading sprite atlases…</div>
+    </div>
+    <div class="exportbar">
+      <label>PNG resolution<select id="resolution"><option value="512">512 × 512</option><option value="1024" selected>1024 × 1024</option><option value="2048">2048 × 2048</option><option value="4096">4096 × 4096</option></select></label>
+      <button class="primary" id="download">↓ Download PNG</button>
+    </div>
+    <div class="preset-actions"><button id="save">Save preset (.json)</button><button id="load">Import preset</button><input type="file" id="file" accept=".json,application/json" hidden></div>
+  </section>
+  <section class="editor" aria-label="Avatar options">
+    <div class="editor-top"><h2>Customize</h2><div class="tabbar" role="tablist" aria-label="Customize avatar"><button role="tab" aria-selected="true" data-tab="presets" class="active">Presets</button><button role="tab" aria-selected="false" data-tab="face">Face</button><button role="tab" aria-selected="false" data-tab="outfit">Outfit</button><button role="tab" aria-selected="false" data-tab="pose">Pose &amp; gear</button></div></div>
+    <div id="options" class="options" tabindex="0" aria-label="Scrollable customization options"></div>
+    <div class="footer"><span id="status" role="status">Loading assets…</span><span class="local">Local only · No uploads</span></div>
+  </section>
+</main>
+<noscript>This avatar editor requires JavaScript.</noscript>
+<script>
+if ('serviceWorker' in navigator && window.isSecureContext) {
+  window.addEventListener('load', () => navigator.serviceWorker.register('./sw.js', {scope:'./'}).catch(error => console.warn('Offline cache unavailable:', error)));
+}
+</script>
+</body></html>

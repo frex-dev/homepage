@@ -1,0 +1,35 @@
+plugins { id 'com.android.application' }
+android {
+    namespace 'com.fantomx.mapstudio'
+    compileSdk 35
+    defaultConfig {
+        applicationId 'com.fantomx.mapstudio'
+        minSdk 26
+        targetSdk 35
+        versionCode (System.getenv('GITHUB_RUN_NUMBER') ?: '1').toInteger()
+        versionName '1.0'
+    }
+    sourceSets { main { assets.srcDir layout.buildDirectory.dir('generated/studioAssets'); res.srcDir layout.buildDirectory.dir('generated/studioRes') } }
+    compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
+    signingConfigs {
+        if (System.getenv('MMC_KEYSTORE_PATH')) {
+            release {
+                storeFile file(System.getenv('MMC_KEYSTORE_PATH'))
+                storePassword System.getenv('MMC_KEYSTORE_PASSWORD')
+                keyAlias System.getenv('MMC_KEY_ALIAS')
+                keyPassword System.getenv('MMC_KEY_PASSWORD')
+            }
+        }
+    }
+    buildTypes {
+        release {
+            if (System.getenv('MMC_KEYSTORE_PATH')) signingConfig signingConfigs.release
+        }
+    }
+}
+dependencies { implementation 'androidx.webkit:webkit:1.12.1' }
+tasks.register('prepareStudioAssets', Exec) {
+    workingDir rootProject.projectDir
+    commandLine 'python3', 'prepare_assets.py', '../map-studio', 'app/build/generated/studioAssets', 'app/build/generated/studioRes'
+}
+tasks.configureEach { if (name == 'preBuild') dependsOn 'prepareStudioAssets' }

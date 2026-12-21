@@ -24,20 +24,31 @@ async function session(env,req){
  const row=await env.PREMIUM_DB.prepare('SELECT email,subject,expires_at FROM premium_sessions WHERE token_hash=? AND expires_at>?').bind(await digest(token),Date.now()).first();
  return row&&await allowed(env,row.email)?row:null;
 }
+async function ensureHandoffs(env){
+ await env.PREMIUM_DB.prepare('CREATE TABLE IF NOT EXISTS premium_app_handoffs (challenge TEXT PRIMARY KEY NOT NULL,email TEXT NOT NULL,subject TEXT NOT NULL,expires_at INTEGER NOT NULL)').run();
+}
+function appResult(ok,cs){
+ const h=new Headers({'Content-Type':'text/html; charset=utf-8','Cache-Control':'no-store','Referrer-Policy':'no-referrer','Content-Security-Policy':"default-src 'none'; style-src 'unsafe-inline'; frame-ancestors 'none'",'X-Content-Type-Options':'nosniff'});
+ for(const c of cs)h.append('Set-Cookie',c);
+ return new Response('<!doctype html><meta name="viewport" content="width=device-width,initial-scale=1"><title>MMC Map Studio</title><style>body{background:#0b0f16;color:#fff;font:18px system-ui;padding:2rem}h1{color:#ffb6c1}</style><h1>MMC Map Studio</h1><p>'+(ok?'Sign-in approved. Return to the Android app to finish.':'Sign-in failed or this email is not approved. Return to the app and try again.')+'</p>',{status:ok?200:403,headers:h});
+}
 export async function onRequest({request,env}){
  const url=new URL(request.url),origin=env.PREMIUM_ORIGIN||'https://fantomx.pages.dev';
  if(url.origin!==origin||url.pathname!==api)return json({error:'Not found'},404);
  if(!env.GOOGLE_CLIENT_ID||!env.GOOGLE_CLIENT_SECRET||!env.PREMIUM_DB||!env.PREMIUM_MODULE_KEY||!env.ASSETS)return json({error:'Premium setup incomplete'},503);
  const path=url.searchParams.get('action')||'callback',cb=origin+api,c=cookies(request);
  try{
-  if(path==='login'&&request.method==='GET'){
+  if((path==='login'||path==='app_login')&&request.method==='GET'){
+   const appChallenge=path==='app_login'?url.searchParams.get('challenge'):'';
+   if(path==='app_login'&&!/^[A-Za-z0-9_-]{43}$/.test(appChallenge||''))return json({error:'Invalid app challenge'},400);
    const state=random(),verifier=random(),challenge=await digest(verifier);
    const params=new URLSearchParams({client_id:env.GOOGLE_CLIENT_ID,redirect_uri:cb,response_type:'code',scope:'openid email',state,prompt:'select_account',code_challenge:challenge,code_challenge_method:'S256'});
-   return redirect('https://accounts.google.com/o/oauth2/v2/auth?'+params,[cookie('mmc_oauth_state',state,600),cookie('mmc_oauth_verifier',verifier,600)]);
+   return redirect('https://accounts.google.com/o/oauth2/v2/auth?'+params,[cookie('mmc_oauth_state',state,600),cookie('mmc_oauth_verifier',verifier,600),cookie('mmc_app_challenge',appChallenge||'',appChallenge?600:0)]);
   }
   if(path==='callback'&&request.method==='GET'){
-   const clearOauth=[cookie('mmc_oauth_state','',0),cookie('mmc_oauth_verifier','',0)];
-   const fail=()=>redirect(base+'?premium_error=1',clearOauth);
+   const clearOauth=[cookie('mmc_oauth_state','',0),cookie('mmc_oauth_verifier','',0),cookie('mmc_app_challenge','',0)];
+   const appChallenge=c.mmc_app_challenge||'';
+   const fail=()=>appChallenge?appResult(false,clearOauth):redirect(base+'?premium_error=1',clearOauth);
    if(!c.mmc_oauth_state||!c.mmc_oauth_verifier||url.searchParams.get('state')!==c.mmc_oauth_state||!url.searchParams.get('code'))return fail();
    const tr=await fetch('https://oauth2.googleapis.com/token',{method:'POST',body:new URLSearchParams({code:url.searchParams.get('code'),client_id:env.GOOGLE_CLIENT_ID,client_secret:env.GOOGLE_CLIENT_SECRET,redirect_uri:cb,grant_type:'authorization_code',code_verifier:c.mmc_oauth_verifier})});
    if(!tr.ok)return fail();const {access_token}=await tr.json();if(!access_token)return fail();
@@ -45,11 +56,36 @@ export async function onRequest({request,env}){
    const ur=await fetch('https://openidconnect.googleapis.com/v1/userinfo',{headers:{Authorization:'Bearer '+access_token}});
    if(!ur.ok)return fail();const u=await ur.json(),email=String(u.email||'').toLowerCase();
    if(!u.sub||u.email_verified!==true||!await allowed(env,email))return fail();
+   if(appChallenge){
+    if(!/^[A-Za-z0-9_-]{43}$/.test(appChallenge))return fail();
+    await ensureHandoffs(env);
+    await env.PREMIUM_DB.prepare('DELETE FROM premium_app_handoffs WHERE expires_at<=?').bind(Date.now()).run();
+    await env.PREMIUM_DB.prepare('INSERT INTO premium_app_handoffs(challenge,email,subject,expires_at) VALUES(?,?,?,?) ON CONFLICT(challenge) DO NOTHING').bind(appChallenge,email,u.sub,Date.now()+5*60000).run();
+    return appResult(true,clearOauth);
+   }
    const token=random(),expires=Date.now()+30*86400000;
    // Unique email row: a successful later sign-in atomically replaces the previous session.
    await env.PREMIUM_DB.prepare('CREATE TABLE IF NOT EXISTS premium_sessions (email TEXT PRIMARY KEY NOT NULL, subject TEXT NOT NULL, token_hash TEXT UNIQUE NOT NULL, expires_at INTEGER NOT NULL)').run();
    await env.PREMIUM_DB.prepare('INSERT INTO premium_sessions(email,subject,token_hash,expires_at) VALUES(?,?,?,?) ON CONFLICT(email) DO UPDATE SET subject=excluded.subject,token_hash=excluded.token_hash,expires_at=excluded.expires_at').bind(email,u.sub,await digest(token),expires).run();
    return redirect(base+'?premium_ok=1',[...clearOauth,cookie('mmc_premium_session',token,30*86400),cookie('mmc_premium_hint','1',30*86400,false)]);
+  }
+  if(path==='app_exchange'&&request.method==='POST'){
+   if(request.headers.get('Origin')!==origin)return json({error:'Invalid origin'},403);
+   const payload=await request.text();
+   if(payload.length>256)return json({error:'Invalid request'},400);
+   let verifier;try{verifier=JSON.parse(payload).verifier}catch{return json({error:'Invalid request'},400)}
+   if(typeof verifier!=='string'||!/^[A-Za-z0-9_-]{43}$/.test(verifier))return json({error:'Invalid verifier'},400);
+   await ensureHandoffs(env);
+   const row=await env.PREMIUM_DB.prepare('DELETE FROM premium_app_handoffs WHERE challenge=? AND expires_at>? RETURNING email,subject').bind(await digest(verifier),Date.now()).first();
+   if(!row)return json({pending:true},202);
+   if(!await allowed(env,row.email))return json({error:'Account not approved'},403);
+   const token=random(),expires=Date.now()+30*86400000;
+   await env.PREMIUM_DB.prepare('CREATE TABLE IF NOT EXISTS premium_sessions (email TEXT PRIMARY KEY NOT NULL, subject TEXT NOT NULL, token_hash TEXT UNIQUE NOT NULL, expires_at INTEGER NOT NULL)').run();
+   await env.PREMIUM_DB.prepare('INSERT INTO premium_sessions(email,subject,token_hash,expires_at) VALUES(?,?,?,?) ON CONFLICT(email) DO UPDATE SET subject=excluded.subject,token_hash=excluded.token_hash,expires_at=excluded.expires_at').bind(row.email,row.subject,await digest(token),expires).run();
+   const h=new Headers({'Content-Type':'application/json','Cache-Control':'no-store','X-Content-Type-Options':'nosniff'});
+   h.append('Set-Cookie',cookie('mmc_premium_session',token,30*86400));
+   h.append('Set-Cookie',cookie('mmc_premium_hint','1',30*86400,false));
+   return new Response('{"active":true}',{headers:h});
   }
   if(path==='logout'&&request.method==='POST'){
    if(request.headers.get('Origin')!==origin)return json({error:'Invalid origin'},403);
@@ -64,5 +100,5 @@ export async function onRequest({request,env}){
    return new Response(module,{headers:{'Content-Type':'text/javascript; charset=utf-8','Cache-Control':'private, no-store','X-Content-Type-Options':'nosniff','Cross-Origin-Resource-Policy':'same-origin'}});
   }
   return json({error:'Not found'},404);
- }catch(e){console.error('Premium request failed',path,e?.name);return path==='callback'?redirect(base+'?premium_error=1',[cookie('mmc_oauth_state','',0),cookie('mmc_oauth_verifier','',0)]):json({error:'Premium service unavailable'},503)}
+ }catch(e){console.error('Premium request failed',path,e?.name);return path==='callback'?(c.mmc_app_challenge?appResult(false,[cookie('mmc_oauth_state','',0),cookie('mmc_oauth_verifier','',0),cookie('mmc_app_challenge','',0)]):redirect(base+'?premium_error=1',[cookie('mmc_oauth_state','',0),cookie('mmc_oauth_verifier','',0),cookie('mmc_app_challenge','',0)])):json({error:'Premium service unavailable'},503)}
 }
